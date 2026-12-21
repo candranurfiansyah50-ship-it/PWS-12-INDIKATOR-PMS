@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWS 12 Indikator SPM - Puskesmas Pasongsongan</title>
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tab-content { display: none; animation: fadeIn 0.2s ease-in-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Simulasi Mode Mobile di Desktop */
+        body.force-mobile {
+            background-color: #e2e8f0;
+        }
+        body.force-mobile #app-shell {
+            max-width: 430px;
+            margin: 0 auto;
+            background-color: #f8fafc;
+            box-shadow: 0 0 40px rgba(15, 23, 42, 0.22);
+            min-height: 100vh;
+            padding-bottom: 5rem;
+        }
+        body.force-mobile .desktop-nav-only { display: none !important; }
+        body.force-mobile .mobile-btn-only { display: inline-flex !important; }
+        body.force-mobile .mobile-nav-only { display: block !important; }
+        body.force-mobile .desktop-table-view { display: none !important; }
+        body.force-mobile .mobile-card-view { display: block !important; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        @media print {
+            body { background: #ffffff !important; color: #000 !important; padding-bottom: 0 !important; }
+            #app-shell { max-width: 100% !important; box-shadow: none !important; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .tab-content { display: none !important; }
+            #tab-rekap { display: block !important; }
+            .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+            .desktop-table-view { display: block !important; }
+            .mobile-card-view { display: none !important; }
+        }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="text-slate-800 pb-24 md:pb-8 min-h-screen flex flex-col">
+
+    <div id="app-shell" class="min-h-screen flex flex-col w-full">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-4 right-4 left-4 md:left-auto z-50 hidden transition-all duration-300">
+        <div id="toast-inner" class="flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white text-sm font-medium bg-emerald-600">
+            <i id="toast-icon" data-lucide="check-circle" class="w-5 h-5 shrink-0"></i>
+            <span id="toast-message">Berhasil disimpan</span>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-teal-700 via-teal-700 to-emerald-700 text-white shadow-md sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                        <i data-lucide="activity" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">PWS 12 SPM</h1>
+                        <p class="text-[11px] sm:text-xs text-teal-100 leading-tight">Puskesmas Pasongsongan • Sumenep</p>
+                    </div>
+                </div>
+
+                <!-- Navigasi Desktop -->
+                <nav class="desktop-nav-only hidden md:flex items-center gap-1 bg-teal-900/30 p-1 rounded-xl">
+                    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-desktop px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-teal-800 shadow-sm">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Dashboard
+                    </button>
+                    <button onclick="switchTab('input')" data-tab="input" class="nav-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-teal-100 hover:bg-white/10">
+                        <i data-lucide="clipboard-plus" class="w-4 h-4"></i> Input Bulanan
+                    </button>
+                    <button onclick="switchTab('desa')" data-tab="desa" class="nav-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-teal-100 hover:bg-white/10">
+                        <i data-lucide="map-pin" class="w-4 h-4"></i> Desa & Sasaran
+                    </button>
+                    <button onclick="switchTab('rekap')" data-tab="rekap" class="nav-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-teal-100 hover:bg-white/10">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Rekap & Ekspor
+                    </button>
+                </nav>
+
+                <!-- Switch Mode Tampilan (Desktop / Mobile) & Tombol Cepat -->
+                <div class="flex items-center gap-2">
+                    <div class="hidden sm:flex items-center bg-teal-900/35 p-0.5 rounded-lg border border-white/15" title="Ubah Mode Tampilan">
+                        <button type="button" onclick="setViewMode('desktop')" id="btn-mode-desktop" class="px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 bg-white text-teal-800 transition">
+                            <i data-lucide="monitor" class="w-3.5 h-3.5"></i> <span class="hidden lg:inline">Desktop</span>
+                        </button>
+                        <button type="button" onclick="setViewMode('mobile')" id="btn-mode-mobile" class="px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 text-teal-100 hover:text-white transition">
+                            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> <span class="hidden lg:inline">Mobile</span>
+                        </button>
+                    </div>
+                    <!-- Tombol Cepat Mobile -->
+                    <button type="button" onclick="switchTab('input')" class="mobile-btn-only md:hidden bg-white text-teal-700 hover:bg-teal-50 px-3 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Input
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kop Laporan (Hanya saat Cetak) -->
+    <div class="print-only px-6 pt-4 pb-3 border-b-2 border-slate-800 mb-5 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Pemerintah Kabupaten Sumenep • Dinas Kesehatan, Pengendalian Penduduk dan KB</p>
+        <h2 class="text-xl font-bold uppercase tracking-wide mt-0.5">UPT Puskesmas Pasongsongan</h2>
+        <p class="text-xs text-slate-600">Kecamatan Pasongsongan, Kabupaten Sumenep, Jawa Timur</p>
+        <div class="mt-3 pt-2 border-t border-slate-300">
+            <h3 class="text-sm font-bold uppercase">Laporan PWS 12 Indikator SPM Bidang Kesehatan</h3>
+            <p class="text-xs text-slate-700 mt-0.5" id="print-period-text">Periode: s.d. Desember 2026</p>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 flex-1 w-full">
+
+        <!-- Filter Global (Tampil di Dashboard & Rekap) -->
+        <div id="global-filter-bar" class="bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border border-slate-200/80 mb-5 no-print">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div class="sm:col-span-6">
+                    <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Indikator SPM Kesehatan</label>
+                    <select id="filter-indikator" onchange="renderAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none">
+                        <option value="all">📊 Ringkasan Semua 12 Indikator SPM</option>
+                        <!-- Opsi 1-12 diisi JS -->
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 sm:col-span-6 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">s.d. Bulan</label>
+                        <select id="filter-bulan" onchange="renderAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none">
+                            <!-- Opsi Jan-Des diisi JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Tahun</label>
+                        <select id="filter-tahun" onchange="renderAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none">
+                            <option value="2025">2025</option>
+                            <option value="2026" selected>2026</option>
+                            <option value="2027">2027</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== TAB 1: DASHBOARD & GRAFIK PWS ==================== -->
+        <section id="tab-dashboard" class="tab-content active space-y-5">
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <span class="text-xs font-medium text-slate-500 block">Total Sasaran</span>
+                    <div class="text-2xl font-extrabold text-slate-800 mt-1" id="kpi-sasaran">0</div>
+                    <span class="text-[11px] text-slate-400" id="kpi-sasaran-sub">0 desa aktif</span>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <span class="text-xs font-medium text-slate-500 block">Terlayani Kumulatif</span>
+                    <div class="text-2xl font-extrabold text-slate-800 mt-1" id="kpi-terlayani">0</div>
+                    <span class="text-[11px] text-emerald-600 font-medium" id="kpi-terlayani-sub">s.d. bulan terpilih</span>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <span class="text-xs font-medium text-slate-500 block">% Capaian</span>
+                    <div class="text-2xl font-extrabold text-teal-700 mt-1" id="kpi-persen">0%</div>
+                    <span class="text-[11px] text-slate-500" id="kpi-gap-sub">Gap: 0%</span>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <span class="text-xs font-medium text-slate-500 block">Target Proporsional</span>
+                    <div class="text-2xl font-extrabold text-slate-700 mt-1" id="kpi-target">100%</div>
+                    <span class="text-[11px] text-slate-500" id="kpi-target-sub">s.d. Des</span>
+                </div>
+                <div class="col-span-2 lg:col-span-1 bg-rose-50/70 rounded-2xl p-4 shadow-sm border border-rose-200">
+                    <span class="text-xs font-semibold text-rose-700 block">Prioritas (Merah)</span>
+                    <div class="text-2xl font-extrabold text-rose-700 mt-1" id="kpi-merah">0</div>
+                    <span class="text-[11px] text-rose-600" id="kpi-merah-sub">Capaian &lt; 80% target</span>
+                </div>
+            </div>
+
+            <!-- Grafik Utama -->
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800" id="chart-title">Grafik PWS</h2>
+                        <p class="text-xs text-slate-500" id="chart-subtitle">Diurutkan dari capaian tertinggi ke terendah terhadap garis target proporsional</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span> Aman (&ge; Target)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span> Pantau (&ge; 80% Target)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span> Prioritas (&lt; 80% Target)</span>
+                    </div>
+                </div>
+                <div class="relative w-full h-72 sm:h-96">
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ==================== BAGIAN BARU: CAPAIAN PER DESA ==================== -->
+            <div id="desa-achievement-section" class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2" id="desa-section-title">
+                            <i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i>
+                            <span>Capaian per Desa (Agregat 12 Indikator SPM)</span>
+                        </h2>
+                        <p class="text-xs text-slate-500" id="desa-section-subtitle">Diurutkan dari capaian tertinggi ke terendah • Klik kartu desa untuk melihat detail 12 indikator</p>
+                    </div>
+                    <span class="text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full self-start sm:self-auto" id="desa-count-badge">0 Desa</span>
+                </div>
+
+                <!-- Grafik Perbandingan Capaian per Desa (Tampil saat mode "all") -->
+                <div id="desa-chart-card" class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-800">Grafik Perbandingan Capaian per Desa (%)</h3>
+                            <p class="text-[11px] text-slate-500">Rata-rata agregat 12 indikator SPM terhadap target proporsional</p>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-60 sm:h-72">
+                        <canvas id="desaChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Grid Kartu Capaian per Desa -->
+                <div id="dashboard-desa-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    <!-- Diisi JS -->
+                </div>
+            </div>
+
+            <!-- Ringkasan Mini 12 Indikator (Hanya muncul saat mode "all") -->
+            <div id="summary-12-wrapper" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="layers" class="w-5 h-5 text-teal-600"></i>
+                        <span>Rincian 12 Indikator SPM</span>
+                    </h2>
+                    <span class="text-[11px] text-slate-500">Klik indikator untuk filter per desa</span>
+                </div>
+                <div id="summary-12-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    <!-- Diisi JS -->
+                </div>
+            </div>
+
+            <!-- Info Cepat -->
+            <div class="bg-teal-50/80 border border-teal-200 rounded-2xl p-4 text-xs text-teal-900 flex items-start gap-3">
+                <i data-lucide="info" class="w-5 h-5 text-teal-600 shrink-0 mt-0.5"></i>
+                <div class="space-y-1 leading-relaxed">
+                    <p><strong>Rumus Warna Status PWS:</strong> <span class="text-emerald-700 font-semibold">Hijau (Aman)</span> jika capaian &ge; Target Proporsional; <span class="text-amber-700 font-semibold">Kuning (Pantau)</span> jika capaian &ge; 80% dari Target; <span class="text-rose-700 font-semibold">Merah (Prioritas)</span> jika capaian &lt; 80% dari Target.</p>
+                    <p>Pilih salah satu indikator spesifik pada filter di atas untuk melihat grafik perbandingan antar-desa secara mendetail, atau klik kartu desa untuk melihat rincian 12 indikator di desa tersebut.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: INPUT CAPAIAN BULANAN ==================== -->
+        <section id="tab-input" class="tab-content space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Form Input Sticky -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 sticky top-20">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+                                <i data-lucide="clipboard-plus" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Input Capaian Bulanan</h2>
+                                <p class="text-xs text-slate-500">Bulan & Desa tetap terpilih agar input beruntun cepat</p>
+                            </div>
+                        </div>
+                        <form onsubmit="simpanCapaian(event)" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Bulan</label>
+                                    <select id="inp-bulan" onchange="renderInputPreview()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-3 focus:ring-2 focus:ring-teal-500 outline-none"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Desa</label>
+                                    <select id="inp-desa" onchange="renderInputPreview()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-3 focus:ring-2 focus:ring-teal-500 outline-none"></select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Indikator SPM (1–12)</label>
+                                <select id="inp-indikator" onchange="prefillJumlahInput()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium rounded-xl px-3 py-3 focus:ring-2 focus:ring-teal-500 outline-none"></select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Nama</label>
+                                    <input type="text" id="inp-nama" required placeholder="Nama lengkap pasien" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium rounded-xl px-3.5 py-3 focus:ring-2 focus:ring-teal-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Nomor NIK</label>
+                                    <input type="text" id="inp-nik" required inputmode="numeric" maxlength="16" pattern="[0-9]*" placeholder="16 digit NIK" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium rounded-xl px-3.5 py-3 focus:ring-2 focus:ring-teal-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="bg-teal-50/80 border border-teal-200 rounded-xl px-3.5 py-2.5 text-xs text-teal-800 flex items-start gap-2">
+                                <i data-lucide="info" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i>
+                                <span>Jumlah terlayani bulan ini akan <strong>terakumulasi otomatis (+1)</strong> setiap kali data Nama &amp; NIK disimpan.</span>
+                            </div>
+                            <button type="submit" id="btn-submit-capaian" class="w-full bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                                <i data-lucide="save" class="w-5 h-5"></i> <span>Simpan &amp; Tambah Terlayani (+1)</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Pratinjau Data Bulan & Desa Terpilih -->
+                <div class="lg:col-span-7">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base" id="preview-title">Data Bulan & Desa Terpilih</h3>
+                            <p class="text-xs text-slate-500">Akumulasi terlayani per indikator SPM pada bulan &amp; desa terpilih</p>
+                        </div>
+                        <div class="desktop-table-view hidden md:block overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-500 text-[11px] uppercase font-bold border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-4 py-2.5">Indikator SPM</th>
+                                        <th class="px-3 py-2.5 text-right">Terlayani</th>
+                                        <th class="px-3 py-2.5 text-right">Sasaran/Thn</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="input-preview-body" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                        <!-- Tampilan Kartu Ramah Mobile -->
+                        <div id="input-preview-cards" class="mobile-card-view md:hidden divide-y divide-slate-100"></div>
+                    </div>
+
+                    <!-- Riwayat Input (Nama & NIK) -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden mt-5">
+                        <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm sm:text-base">Catatan Input (Nama & NIK)</h3>
+                                <p class="text-xs text-slate-500">Daftar pencatatan terbaru untuk bulan & desa terpilih</p>
+                            </div>
+                            <span id="log-count-badge" class="text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200 px-2.5 py-0.5 rounded-full">0 Data</span>
+                        </div>
+                        <div id="input-log-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: KELOLA DESA & SASARAN ==================== -->
+        <section id="tab-desa" class="tab-content space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">Kelola Desa & Sasaran 12 SPM</h2>
+                    <p class="text-xs sm:text-sm text-slate-500">Master sasaran tahunan dikelola oleh Admin & PJ Program</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="toggleLockSasaran()" id="btn-lock-sasaran" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="lock-open" class="w-4 h-4"></i> <span>Sasaran Terbuka</span>
+                    </button>
+                    <button onclick="openDesaModal()" id="btn-tambah-desa" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Desa
+                    </button>
+                </div>
+            </div>
+
+            <div id="desa-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Diisi JS -->
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: REKAP & EKSPOR ==================== -->
+        <section id="tab-rekap" class="tab-content space-y-5">
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-800">Rekapitulasi & Ekspor Laporan</h2>
+                    <p class="text-xs text-slate-500">Unduh ke Excel (CSV), cetak dengan kop resmi, atau reset ke data awal</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="exportCSV()" class="flex-1 sm:flex-none justify-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
+                    </button>
+                    <button onclick="window.print()" class="flex-1 sm:flex-none justify-center bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
+                    </button>
+                    <button onclick="openModal('modal-reset')" class="justify-center bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden print-card">
+                <div class="p-4 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-800 text-sm sm:text-base" id="rekap-table-title">Tabel Rekapitulasi PWS</h3>
+                </div>
+                <div class="desktop-table-view hidden md:block overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 whitespace-nowrap" id="rekap-col-nama">Desa / Indikator</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Sasaran</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Kumulatif</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">% Capaian</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Target %</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Gap</th>
+                                <th class="px-4 py-3 text-center whitespace-nowrap">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekap-table-body" class="divide-y divide-slate-100"></tbody>
+                        <tfoot id="rekap-table-foot" class="bg-teal-50/70 font-bold text-slate-800 border-t-2 border-teal-200"></tfoot>
+                    </table>
+                </div>
+                <!-- Tampilan Kartu Ramah Mobile -->
+                <div id="rekap-mobile-cards" class="mobile-card-view md:hidden divide-y divide-slate-100"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Mobile -->
+    <nav class="mobile-nav-only md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] z-30 no-print">
+        <div class="grid grid-cols-4 h-16 max-w-[430px] mx-auto">
+            <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-mobile flex flex-col items-center justify-center gap-1 text-teal-700 font-bold">
+                <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                <span class="text-[10px]">Dashboard</span>
+            </button>
+            <button onclick="switchTab('input')" data-tab="input" class="nav-mobile flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+                <i data-lucide="clipboard-plus" class="w-5 h-5"></i>
+                <span class="text-[10px]">Input</span>
+            </button>
+            <button onclick="switchTab('desa')" data-tab="desa" class="nav-mobile flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+                <i data-lucide="map-pin" class="w-5 h-5"></i>
+                <span class="text-[10px]">Desa</span>
+            </button>
+            <button onclick="switchTab('rekap')" data-tab="rekap" class="nav-mobile flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                <span class="text-[10px]">Rekap</span>
+            </button>
+        </div>
+    </nav>
+    </div><!-- /#app-shell -->
+
+    <!-- MODAL: DETAIL CAPAIAN 12 INDIKATOR PER DESA -->
+    <div id="modal-detail-desa" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-teal-50/70 shrink-0">
+                <div>
+                    <h3 id="modal-detail-desa-title" class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> Detail Desa
+                    </h3>
+                    <p id="modal-detail-desa-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <button onclick="closeModal('modal-detail-desa')" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <div id="modal-detail-desa-summary" class="grid grid-cols-3 gap-2.5 text-center"></div>
+                <div id="modal-detail-desa-list" class="space-y-2.5"></div>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end shrink-0">
+                <button onclick="closeModal('modal-detail-desa')" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-2 rounded-xl text-sm shadow-sm transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: TAMBAH / EDIT DESA & SASARAN 12 SPM -->
+    <div id="modal-desa" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-teal-50/70 shrink-0">
+                <h3 id="modal-desa-title" class="font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> Tambah Desa & Sasaran
+                </h3>
+                <button onclick="closeModal('modal-desa')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="simpanDesa(event)" class="p-5 overflow-y-auto space-y-4 flex-1">
+                <input type="hidden" id="desa-edit-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Desa</label>
+                        <input type="text" id="desa-nama" required placeholder="Contoh: Pasongsongan" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Penduduk (Jiwa)</label>
+                        <input type="number" id="desa-penduduk" required min="1" value="4000" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-teal-50 border border-teal-200 rounded-xl p-3">
+                    <span class="text-xs text-teal-900 font-medium">Tidak mau ketik manual satu per satu?</span>
+                    <button type="button" onclick="isiSasaranOtomatis()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm transition shrink-0">
+                        Isi Sasaran Otomatis
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="sasaran-inputs-container">
+                    <!-- 12 Input Sasaran diisi JS -->
+                </div>
+
+                <div class="flex gap-2 pt-3 border-t border-slate-100 sticky bottom-0 bg-white">
+                    <button type="button" onclick="closeModal('modal-desa')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-sm">Batal</button>
+                    <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl text-sm shadow-sm">Simpan Desa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: RESET KONFIRMASI -->
+    <div id="modal-reset" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-slate-800 text-base">Reset ke Data Awal?</h3>
+                <p class="text-xs text-slate-500 mt-1">Semua perubahan akan dikembalikan ke 5 desa contoh wilayah Puskesmas Pasongsongan.</p>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeModal('modal-reset')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">Batal</button>
+                <button onclick="resetDataContoh()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm">Ya, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'pws_12spm_pasongsongan_v1';
+        const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        const INITIAL_VILLAGES = [
+            { id: 'v_1', nama: 'Pasongsongan', penduduk: 6200 },
+            { id: 'v_2', nama: 'Padangdangan', penduduk: 4800 },
+            { id: 'v_3', nama: 'Panaongan', penduduk: 4100 },
+            { id: 'v_4', nama: 'Lebeng Barat', penduduk: 3900 },
+            { id: 'v_5', nama: 'Lebeng Timur', penduduk: 3500 }
+        ];
+        const SPM_INDICATORS = [
+            { id: 'spm1', kode: 'SPM 1', short: 'Ibu Hamil', nama: 'Pelayanan Kesehatan Ibu Hamil', ratio: 0.0165 },
+            { id: 'spm2', kode: 'SPM 2', short: 'Ibu Bersalin', nama: 'Pelayanan Kesehatan Ibu Bersalin', ratio: 0.01575 },
+            { id: 'spm3', kode: 'SPM 3', short: 'Bayi Baru Lahir', nama: 'Pelayanan Kesehatan Bayi Baru Lahir', ratio: 0.015 },
+            { id: 'spm4', kode: 'SPM 4', short: 'Balita', nama: 'Pelayanan Kesehatan Balita', ratio: 0.06 },
+            { id: 'spm5', kode: 'SPM 5', short: 'Usia Pendidikan Dasar', nama: 'Pelayanan Kesehatan pada Usia Pendidikan Dasar', ratio: 0.12 },
+            { id: 'spm6', kode: 'SPM 6', short: 'Usia Produktif', nama: 'Pelayanan Kesehatan pada Usia Produktif', ratio: 0.55 },
+            { id: 'spm7', kode: 'SPM 7', short: 'Lansia', nama: 'Pelayanan Kesehatan pada Usia Lanjut', ratio: 0.12 },
+            { id: 'spm8', kode: 'SPM 8', short: 'Hipertensi', nama: 'Pelayanan Kesehatan Penderita Hipertensi', ratio: 0.15 },
+            { id: 'spm9', kode: 'SPM 9', short: 'Diabetes Melitus', nama: 'Pelayanan Kesehatan Penderita Diabetes Melitus', ratio: 0.02 },
+            { id: 'spm10', kode: 'SPM 10', short: 'ODGJ Berat', nama: 'Pelayanan Kesehatan Orang dengan Gangguan Jiwa Berat', ratio: 0.0017 },
+            { id: 'spm11', kode: 'SPM 11', short: 'Terduga TB', nama: 'Pelayanan Kesehatan Orang Terduga Tuberkulosis', ratio: 0.01 },
+            { id: 'spm12', kode: 'SPM 12', short: 'Risiko HIV', nama: 'Pelayanan Kesehatan Orang dengan Risiko Terinfeksi HIV', ratio: 0.025 }
+        ];
+
+        let state = { desa: [], sasaranLocked: false };
+        let mainChart = null;
+        let desaChart = null;
+
+        // ==================== SWITCH MODE DESKTOP / MOBILE ====================
+        function setViewMode(mode) {
+            const btnDesk = document.getElementById('btn-mode-desktop');
+            const btnMob = document.getElementById('btn-mode-mobile');
+            if (mode === 'mobile') {
+                document.body.classList.add('force-mobile');
+                btnMob.className = 'px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 bg-white text-teal-800 transition';
+                btnDesk.className = 'px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 text-teal-100 hover:text-white transition';
+            } else {
+                document.body.classList.remove('force-mobile');
+                btnDesk.className = 'px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 bg-white text-teal-800 transition';
+                btnMob.className = 'px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 text-teal-100 hover:text-white transition';
+            }
+            setTimeout(() => {
+                if (mainChart) mainChart.resize();
+                if (desaChart) desaChart.resize();
+            }, 150);
+        }
+
+        function toggleLockSasaran() {
+            state.sasaranLocked = !state.sasaranLocked;
+            saveData();
+            updateLockUI();
+            renderDesaGrid();
+            showToast(state.sasaranLocked ? 'Master Sasaran dikunci (Hanya Lihat)' : 'Master Sasaran dibuka untuk Admin');
+        }
+
+        function updateLockUI() {
+            const btn = document.getElementById('btn-lock-sasaran');
+            const btnAdd = document.getElementById('btn-tambah-desa');
+            if (!btn) return;
+            if (state.sasaranLocked) {
+                btn.className = 'bg-slate-800 hover:bg-slate-900 text-white border border-slate-800 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5';
+                btn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i> <span>Sasaran Terkunci</span>`;
+                if (btnAdd) btnAdd.classList.add('opacity-50', 'pointer-events-none');
+            } else {
+                btn.className = 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5';
+                btn.innerHTML = `<i data-lucide="lock-open" class="w-4 h-4"></i> <span>Sasaran Terbuka</span>`;
+                if (btnAdd) btnAdd.classList.remove('opacity-50', 'pointer-events-none');
+            }
+            lucide.createIcons();
+        }
+
+        // ==================== GENERATOR DATA CONTOH REALISTIS ====================
+        function estimateTargets(penduduk) {
+            const t = {};
+            SPM_INDICATORS.forEach(ind => {
+                t[ind.id] = Math.max(1, Math.round(penduduk * ind.ratio));
+            });
+            return t;
+        }
+
+        function createDefaultData() {
+            // Tingkat performa contoh per desa agar warna Hijau/Kuning/Merah terlihat jelas
+            const perf = [1.02, 0.88, 0.96, 0.65, 0.78];
+            return {
+                sasaranLocked: false,
+                desa: INITIAL_VILLAGES.map((v, idx) => {
+                    const sasaran = estimateTargets(v.penduduk);
+                    const capaian = {};
+                    SPM_INDICATORS.forEach((ind, iIdx) => {
+                        const factor = Math.max(0.45, Math.min(1.05, perf[idx] + ((iIdx % 3) - 1) * 0.07));
+                        const totalYearly = Math.round(sasaran[ind.id] * factor);
+                        const perMonth = totalYearly / 12;
+                        const arr = [];
+                        for (let m = 0; m < 12; m++) {
+                            arr.push(Math.max(0, Math.round(perMonth * (0.85 + ((m + idx) % 4) * 0.1))));
+                        }
+                        capaian[ind.id] = arr;
+                    });
+                    return { id: v.id, nama: v.nama, penduduk: v.penduduk, sasaran, capaian };
+                })
+            };
+        }
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                state = raw ? JSON.parse(raw) : createDefaultData();
+                if (!raw) saveData();
+            } catch {
+                state = createDefaultData();
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch {
+                showToast('Gagal menyimpan data di browser', 'error');
+            }
+        }
+
+        // ==================== TOAST & MODAL ====================
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const inner = document.getElementById('toast-inner');
+            const text = document.getElementById('toast-message');
+            const icon = document.getElementById('toast-icon');
+            text.textContent = msg;
+            inner.className = `flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl text-white text-sm font-medium ${type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}`;
+            icon.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'check-circle');
+            lucide.createIcons();
+            toast.classList.remove('hidden');
+            clearTimeout(window._t);
+            window._t = setTimeout(() => toast.classList.add('hidden'), 2800);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // ==================== NAVIGASI TAB ====================
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+
+            const filterBar = document.getElementById('global-filter-bar');
+            filterBar.style.display = (tab === 'dashboard' || tab === 'rekap') ? 'block' : 'none';
+
+            document.querySelectorAll('.nav-desktop').forEach(btn => {
+                btn.className = btn.dataset.tab === tab
+                    ? 'nav-desktop px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-teal-800 shadow-sm'
+                    : 'nav-desktop px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-teal-100 hover:bg-white/10';
+            });
+            document.querySelectorAll('.nav-mobile').forEach(btn => {
+                btn.className = btn.dataset.tab === tab
+                    ? 'nav-mobile flex flex-col items-center justify-center gap-1 text-teal-700 font-bold'
+                    : 'nav-mobile flex flex-col items-center justify-center gap-1 text-slate-500 font-medium';
+            });
+
+            if (tab === 'dashboard') renderDashboard();
+            if (tab === 'input') { populateInputDropdowns(); renderInputPreview(); }
+            if (tab === 'desa') renderDesaGrid();
+            if (tab === 'rekap') renderRekap();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==================== STATUS & WARNA PWS ====================
+        function getStatus(persen, target) {
+            if (persen >= target) {
+                return { label: 'Aman', color: '#10b981', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', isMerah: false };
+            } else if (persen >= target * 0.8) {
+                return { label: 'Pantau', color: '#f59e0b', badge: 'bg-amber-100 text-amber-800 border-amber-200', isMerah: false };
+            } else {
+                return { label: 'Prioritas', color: '#f43f5e', badge: 'bg-rose-100 text-rose-800 border-rose-200', isMerah: true };
+            }
+        }
+
+        // ==================== RENDER GLOBAL ====================
+        function renderAll() {
+            const bulanKe = parseInt(document.getElementById('filter-bulan').value, 10);
+            const tahun = document.getElementById('filter-tahun').value;
+            const target = (bulanKe / 12) * 100;
+            document.getElementById('print-period-text').textContent = `Periode: Januari s.d. ${BULAN[bulanKe - 1]} ${tahun} • Target Proporsional: ${target.toFixed(1)}%`;
+
+            renderDashboard();
+            renderRekap();
+            renderDesaGrid();
+            populateInputDropdowns();
+            lucide.createIcons();
+        }
+
+        // ==================== TAB 1: DASHBOARD ====================
+        function renderDashboard() {
+            const indId = document.getElementById('filter-indikator').value;
+            const bulanKe = parseInt(document.getElementById('filter-bulan').value, 10);
+            const target = (bulanKe / 12) * 100;
+
+            const summaryWrapper = document.getElementById('summary-12-wrapper');
+            const summaryGrid = document.getElementById('summary-12-grid');
+            const desaChartCard = document.getElementById('desa-chart-card');
+            const desaGrid = document.getElementById('dashboard-desa-grid');
+            const desaSectionTitle = document.getElementById('desa-section-title');
+            const desaSectionSub = document.getElementById('desa-section-subtitle');
+            const desaCountBadge = document.getElementById('desa-count-badge');
+
+            desaCountBadge.textContent = `${state.desa.length} Desa`;
+
+            // Hitung agregat per desa (digunakan di mode "all" maupun untuk detail modal)
+            const desaAggRows = state.desa.map(d => {
+                let totSas = 0, totKum = 0, amanCount = 0, pantauCount = 0, merahCount = 0;
+                let sumPersen = 0;
+                SPM_INDICATORS.forEach(ind => {
+                    const s = Number(d.sasaran[ind.id] || 0);
+                    const k = (d.capaian[ind.id] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
+                    totSas += s;
+                    totKum += k;
+                    const p = s > 0 ? (k / s) * 100 : 0;
+                    sumPersen += p;
+                    const st = getStatus(p, target);
+                    if (st.label === 'Aman') amanCount++;
+                    else if (st.label === 'Pantau') pantauCount++;
+                    else merahCount++;
+                });
+                const persen = totSas > 0 ? (totKum / totSas) * 100 : 0;
+                const avgPersen = SPM_INDICATORS.length > 0 ? sumPersen / SPM_INDICATORS.length : 0;
+                const status = getStatus(persen, target);
+                return {
+                    id: d.id,
+                    nama: d.nama,
+                    penduduk: d.penduduk,
+                    totSas,
+                    totKum,
+                    persen,
+                    avgPersen,
+                    gap: persen - target,
+                    status,
+                    amanCount,
+                    pantauCount,
+                    merahCount
+                };
+            }).sort((a, b) => b.persen - a.persen);
+
+            if (indId === 'all') {
+                // Hitung agregat ke-12 indikator
+                const indRows = SPM_INDICATORS.map(ind => {
+                    let totSas = 0, totKum = 0, merahDesa = 0;
+                    state.desa.forEach(d => {
+                        const s = Number(d.sasaran[ind.id] || 0);
+                        const k = (d.capaian[ind.id] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
+                        totSas += s;
+                        totKum += k;
+                        const p = s > 0 ? (k / s) * 100 : 0;
+                        if (getStatus(p, target).isMerah) merahDesa++;
+                    });
+                    const persen = totSas > 0 ? (totKum / totSas) * 100 : 0;
+                    const status = getStatus(persen, target);
+                    return { ...ind, totSas, totKum, persen, status, merahDesa };
+                });
+
+                const grandSas = indRows.reduce((s, r) => s + r.totSas, 0);
+                const grandKum = indRows.reduce((s, r) => s + r.totKum, 0);
+                const avgPersen = indRows.length > 0 ? indRows.reduce((s, r) => s + r.persen, 0) / indRows.length : 0;
+                const merahInd = indRows.filter(r => r.status.isMerah).length;
+
+                document.getElementById('kpi-sasaran').textContent = grandSas.toLocaleString('id-ID');
+                document.getElementById('kpi-sasaran-sub').textContent = `12 Indikator • ${state.desa.length} desa`;
+                document.getElementById('kpi-terlayani').textContent = grandKum.toLocaleString('id-ID');
+                document.getElementById('kpi-terlayani-sub').textContent = `s.d. ${BULAN[bulanKe - 1]}`;
+                document.getElementById('kpi-persen').textContent = avgPersen.toFixed(1).replace('.', ',') + '%';
+                document.getElementById('kpi-gap-sub').textContent = `Gap: ${(avgPersen - target).toFixed(1).replace('.', ',')}%`;
+                document.getElementById('kpi-target').textContent = target.toFixed(1).replace('.', ',') + '%';
+                document.getElementById('kpi-target-sub').textContent = `s.d. ${BULAN[bulanKe - 1].slice(0, 3)}`;
+                document.getElementById('kpi-merah').textContent = merahInd;
+                document.getElementById('kpi-merah-sub').textContent = `Indikator < 80% target`;
+
+                document.getElementById('chart-title').textContent = 'Ringkasan Capaian 12 Indikator SPM (%)';
+                document.getElementById('chart-subtitle').textContent = `Rata-rata Puskesmas Pasongsongan s.d. ${BULAN[bulanKe - 1]}`;
+
+                drawChart(
+                    indRows.map(r => r.short),
+                    indRows.map(r => Number(r.persen.toFixed(1))),
+                    indRows.map(r => r.status.color),
+                    target
+                );
+
+                // Render Bagian Capaian per Desa (Agregat 12 Indikator)
+                desaSectionTitle.innerHTML = `<i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> <span>Capaian per Desa (Agregat 12 Indikator SPM)</span>`;
+                desaSectionSub.textContent = `Diurutkan dari capaian tertinggi ke terendah s.d. ${BULAN[bulanKe - 1]} • Klik kartu desa untuk detail 12 indikator`;
+                desaChartCard.classList.remove('hidden');
+
+                drawDesaChart(
+                    desaAggRows.map(r => r.nama),
+                    desaAggRows.map(r => Number(r.persen.toFixed(1))),
+                    desaAggRows.map(r => r.status.color),
+                    target
+                );
+
+                desaGrid.innerHTML = desaAggRows.map((d, idx) => `
+                    <div onclick="openDetailDesaModal('${d.id}')" class="cursor-pointer bg-white hover:border-teal-400 hover:shadow-md rounded-2xl p-4 shadow-sm border border-slate-200/80 transition flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">#${idx + 1}</span>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-slate-800 truncate">${escapeHtml(d.nama)}</h3>
+                                    <p class="text-[11px] text-slate-400">${Number(d.penduduk).toLocaleString('id-ID')} jiwa</p>
+                                </div>
+                            </div>
+                            <span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${d.status.badge}">${d.status.label}</span>
+                        </div>
+
+                        <div>
+                            <div class="flex items-end justify-between text-xs mb-1.5">
+                                <span class="text-slate-500">${d.totKum.toLocaleString('id-ID')} / ${d.totSas.toLocaleString('id-ID')}</span>
+                                <span class="font-extrabold text-base leading-none" style="color:${d.status.color}">${d.persen.toFixed(1).replace('.', ',')}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all" style="width:${Math.min(100, d.persen)}%; background:${d.status.color}"></div>
+                            </div>
+                            <div class="flex justify-between items-center mt-1.5 text-[11px]">
+                                <span class="text-slate-400">Rata-rata: ${d.avgPersen.toFixed(1).replace('.', ',')}%</span>
+                                <span class="font-semibold ${d.gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">Gap: ${d.gap >= 0 ? '+' : ''}${d.gap.toFixed(1).replace('.', ',')}%</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">${d.amanCount} Aman</span>
+                                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold border border-amber-200">${d.pantauCount} Pantau</span>
+                                <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold border border-rose-200">${d.merahCount} Prioritas</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                    </div>
+                `).join('');
+
+                summaryWrapper.classList.remove('hidden');
+                summaryGrid.innerHTML = indRows.map(r => `
+                    <div onclick="document.getElementById('filter-indikator').value='${r.id}'; renderAll();" class="cursor-pointer bg-white hover:border-teal-400 rounded-2xl p-4 shadow-sm border border-slate-200/80 transition">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${r.kode}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${r.status.badge}">${r.status.label}</span>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-800 leading-snug mb-2">${r.nama}</h3>
+                        <div class="flex items-end justify-between text-xs mb-1.5">
+                            <span class="text-slate-500">${r.totKum.toLocaleString('id-ID')} / ${r.totSas.toLocaleString('id-ID')}</span>
+                            <span class="font-extrabold text-sm" style="color:${r.status.color}">${r.persen.toFixed(1).replace('.', ',')}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full" style="width:${Math.min(100, r.persen)}%; background:${r.status.color}"></div>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                // Mode 1 Indikator: Bandingkan per Desa
+                const ind = SPM_INDICATORS.find(x => x.id === indId);
+                const rows = state.desa.map(d => {
+                    const s = Number(d.sasaran[indId] || 0);
+                    const k = (d.capaian[indId] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
+                    const persen = s > 0 ? (k / s) * 100 : 0;
+                    const status = getStatus(persen, target);
+                    return { id: d.id, nama: d.nama, penduduk: d.penduduk, sasaran: s, kumulatif: k, persen, gap: persen - target, status };
+                }).sort((a, b) => b.persen - a.persen);
+
+                const totSas = rows.reduce((a, r) => a + r.sasaran, 0);
+                const totKum = rows.reduce((a, r) => a + r.kumulatif, 0);
+                const totPersen = totSas > 0 ? (totKum / totSas) * 100 : 0;
+                const merahCount = rows.filter(r => r.status.isMerah).length;
+
+                document.getElementById('kpi-sasaran').textContent = totSas.toLocaleString('id-ID');
+                document.getElementById('kpi-sasaran-sub').textContent = `${rows.length} desa aktif`;
+                document.getElementById('kpi-terlayani').textContent = totKum.toLocaleString('id-ID');
+                document.getElementById('kpi-terlayani-sub').textContent = `s.d. ${BULAN[bulanKe - 1]}`;
+                document.getElementById('kpi-persen').textContent = totPersen.toFixed(1).replace('.', ',') + '%';
+                document.getElementById('kpi-gap-sub').textContent = `Gap: ${(totPersen - target).toFixed(1).replace('.', ',')}%`;
+                document.getElementById('kpi-target').textContent = target.toFixed(1).replace('.', ',') + '%';
+                document.getElementById('kpi-target-sub').textContent = `s.d. ${BULAN[bulanKe - 1].slice(0, 3)}`;
+                document.getElementById('kpi-merah').textContent = merahCount;
+                document.getElementById('kpi-merah-sub').textContent = `Desa < 80% target`;
+
+                document.getElementById('chart-title').textContent = `Grafik PWS: ${ind.nama}`;
+                document.getElementById('chart-subtitle').textContent = `Capaian kumulatif per desa s.d. ${BULAN[bulanKe - 1]} (urut tertinggi → terendah)`;
+
+                drawChart(
+                    rows.map(r => r.nama),
+                    rows.map(r => Number(r.persen.toFixed(1))),
+                    rows.map(r => r.status.color),
+                    target
+                );
+
+                // Pada mode 1 indikator, sembunyikan chart desa duplikat tapi tetap tampilkan kartu peringkat desa
+                desaChartCard.classList.add('hidden');
+                desaSectionTitle.innerHTML = `<i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> <span>Peringkat Desa: ${ind.kode} - ${ind.short}</span>`;
+                desaSectionSub.textContent = `Klik kartu desa untuk melihat seluruh 12 indikator di desa tersebut`;
+
+                desaGrid.innerHTML = rows.map((d, idx) => `
+                    <div onclick="openDetailDesaModal('${d.id}')" class="cursor-pointer bg-white hover:border-teal-400 hover:shadow-md rounded-2xl p-4 shadow-sm border border-slate-200/80 transition flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 ${idx === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">#${idx + 1}</span>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-slate-800 truncate">${escapeHtml(d.nama)}</h3>
+                                    <p class="text-[11px] text-slate-400">${Number(d.penduduk).toLocaleString('id-ID')} jiwa</p>
+                                </div>
+                            </div>
+                            <span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${d.status.badge}">${d.status.label}</span>
+                        </div>
+                        <div>
+                            <div class="flex items-end justify-between text-xs mb-1.5">
+                                <span class="text-slate-500">${d.kumulatif.toLocaleString('id-ID')} / ${d.sasaran.toLocaleString('id-ID')}</span>
+                                <span class="font-extrabold text-base leading-none" style="color:${d.status.color}">${d.persen.toFixed(1).replace('.', ',')}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full" style="width:${Math.min(100, d.persen)}%; background:${d.status.color}"></div>
+                            </div>
+                            <div class="flex justify-between items-center mt-1.5 text-[11px]">
+                                <span class="text-slate-400">Target: ${target.toFixed(1).replace('.', ',')}%</span>
+                                <span class="font-semibold ${d.gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">Gap: ${d.gap >= 0 ? '+' : ''}${d.gap.toFixed(1).replace('.', ',')}%</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                summaryWrapper.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function drawChart(labels, values, colors, target) {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if (mainChart) mainChart.destroy();
+            mainChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: '% Capaian Kumulatif',
+                            data: values,
+                            backgroundColor: colors,
+                            borderRadius: 7,
+                            maxBarThickness: 54,
+                            order: 2
+                        },
+                        {
+                            label: `Target Proporsional (${target.toFixed(1)}%)`,
+                            data: labels.map(() => Number(target.toFixed(1))),
+                            type: 'line',
+                            borderColor: '#1e293b',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 0,
+                            fill: false,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: Math.max(100, Math.ceil(target + 10)),
+                            ticks: { callback: v => v + '%', font: { size: 11 } },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            ticks: { font: { size: 11, weight: '600' } },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function drawDesaChart(labels, values, colors, target) {
+            const canvas = document.getElementById('desaChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (desaChart) desaChart.destroy();
+            desaChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: '% Capaian Agregat Desa',
+                            data: values,
+                            backgroundColor: colors,
+                            borderRadius: 7,
+                            maxBarThickness: 64,
+                            order: 2
+                        },
+                        {
+                            label: `Target Proporsional (${target.toFixed(1)}%)`,
+                            data: labels.map(() => Number(target.toFixed(1))),
+                            type: 'line',
+                            borderColor: '#1e293b',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 0,
+                            fill: false,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: Math.max(100, Math.ceil(target + 10)),
+                            ticks: { callback: v => v + '%', font: { size: 11 } },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            ticks: { font: { size: 11, weight: '600' } },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==================== MODAL DETAIL DESA ====================
+        function openDetailDesaModal(desaId) {
+            const d = state.desa.find(x => x.id === desaId);
+            if (!d) return;
+            const bulanKe = parseInt(document.getElementById('filter-bulan').value, 10);
+            const tahun = document.getElementById('filter-tahun').value;
+            const target = (bulanKe / 12) * 100;
+
+            document.getElementById('modal-detail-desa-title').innerHTML = `<i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> ${escapeHtml(d.nama)}`;
+            document.getElementById('modal-detail-desa-subtitle').textContent = `Penduduk: ${Number(d.penduduk).toLocaleString('id-ID')} jiwa • Periode s.d. ${BULAN[bulanKe - 1]} ${tahun} (Target ${target.toFixed(1)}%)`;
+
+            let totSas = 0, totKum = 0, aman = 0, pantau = 0, merah = 0;
+            const listHtml = SPM_INDICATORS.map(ind => {
+                const s = Number(d.sasaran[ind.id] || 0);
+                const k = (d.capaian[ind.id] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
+                const p = s > 0 ? (k / s) * 100 : 0;
+                const st = getStatus(p, target);
+                totSas += s;
+                totKum += k;
+                if (st.label === 'Aman') aman++;
+                else if (st.label === 'Pantau') pantau++;
+                else merah++;
+                const gap = p - target;
+                return `
+                    <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                        <div class="flex items-start justify-between gap-2 mb-1.5">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-bold text-teal-700 bg-teal-100/70 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span>
+                                <span class="text-xs font-bold text-slate-800">${ind.nama}</span>
+                            </div>
+                            <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${st.badge}">${st.label}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] mb-1">
+                            <span class="text-slate-500">${k.toLocaleString('id-ID')} / ${s.toLocaleString('id-ID')}</span>
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold ${gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">Gap ${gap >= 0 ? '+' : ''}${gap.toFixed(1).replace('.', ',')}%</span>
+                                <strong style="color:${st.color}">${p.toFixed(1).replace('.', ',')}%</strong>
+                            </div>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full" style="width:${Math.min(100, p)}%; background:${st.color}"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const totPersen = totSas > 0 ? (totKum / totSas) * 100 : 0;
+            const totSt = getStatus(totPersen, target);
+
+            document.getElementById('modal-detail-desa-summary').innerHTML = `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                    <span class="text-[10px] text-slate-500 block font-semibold">Capaian Total</span>
+                    <strong class="text-base" style="color:${totSt.color}">${totPersen.toFixed(1).replace('.', ',')}%</strong>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                    <span class="text-[10px] text-slate-500 block font-semibold">Terlayani / Sasaran</span>
+                    <strong class="text-xs sm:text-sm text-slate-800">${totKum.toLocaleString('id-ID')} / ${totSas.toLocaleString('id-ID')}</strong>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                    <span class="text-[10px] text-slate-500 block font-semibold">Status Indikator</span>
+                    <strong class="text-xs text-slate-800"><span class="text-emerald-600">${aman}</span> • <span class="text-amber-600">${pantau}</span> • <span class="text-rose-600">${merah}</span></strong>
+                </div>
+            `;
+            document.getElementById('modal-detail-desa-list').innerHTML = listHtml;
+            lucide.createIcons();
+            openModal('modal-detail-desa');
+        }
+
+        // ==================== TAB 2: INPUT BULANAN ====================
+        function populateInputDropdowns() {
+            const selDesa = document.getElementById('inp-desa');
+            const prevDesa = selDesa.value;
+            const allOption = `<option value="all">🌐 Seluruh Desa (Akumulasi)</option>`;
+            const villageOptions = state.desa.map(d => `<option value="${d.id}">${escapeHtml(d.nama)}</option>`).join('');
+            selDesa.innerHTML = allOption + villageOptions;
+            if (prevDesa === 'all' || state.desa.some(d => d.id === prevDesa)) {
+                selDesa.value = prevDesa;
+            } else {
+                selDesa.value = 'all';
+            }
+        }
+
+        function prefillJumlahInput() {
+            // Kolom jumlah terlayani kini otomatis terakumulasi (+1) saat simpan Nama & NIK
+        }
+
+        function renderInputLogs(dId, bIdx) {
+            const listEl = document.getElementById('input-log-list');
+            const badgeEl = document.getElementById('log-count-badge');
+            if (!listEl || !badgeEl) return;
+            const isAll = dId === 'all';
+            const logs = (state.logs || [])
+                .filter(l => (isAll || l.desaId === dId) && l.bulanIdx === bIdx)
+                .slice()
+                .reverse();
+            badgeEl.textContent = `${logs.length} Data`;
+            if (logs.length === 0) {
+                listEl.innerHTML = `<div class="p-5 text-center text-xs text-slate-400">Belum ada catatan Nama & NIK untuk ${isAll ? 'seluruh desa' : 'desa ini'} pada bulan ini.</div>`;
+                return;
+            }
+            listEl.innerHTML = logs.map(l => {
+                const ind = SPM_INDICATORS.find(x => x.id === l.indikatorId);
+                const desaObj = state.desa.find(x => x.id === l.desaId);
+                const desaLabel = desaObj ? escapeHtml(desaObj.nama) : 'Desa';
+                return `
+                    <div class="p-3.5 flex items-start justify-between gap-3 hover:bg-slate-50">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(l.nama || '-')}</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">NIK: <span class="font-mono font-semibold text-slate-700">${escapeHtml(l.nik || '-')}</span>${isAll ? ` • <span class="text-slate-600 font-medium">${desaLabel}</span>` : ''}</p>
+                            <p class="text-[11px] text-teal-700 mt-0.5">${ind ? `${ind.kode} - ${ind.short}` : l.indikatorId} • <strong>+1</strong> terlayani</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderInputPreview() {
+            const dId = document.getElementById('inp-desa').value;
+            const bIdx = parseInt(document.getElementById('inp-bulan').value, 10);
+            const tbody = document.getElementById('input-preview-body');
+            const cards = document.getElementById('input-preview-cards');
+            const submitBtn = document.getElementById('btn-submit-capaian');
+
+            if (state.desa.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="p-6 text-center text-slate-400">Tambahkan desa terlebih dahulu.</td></tr>`;
+                if (cards) cards.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">Tambahkan desa terlebih dahulu.</div>`;
+                return;
+            }
+
+            if (dId === 'all') {
+                document.getElementById('preview-title').textContent = `Data Seluruh Desa (${state.desa.length} Desa) • ${BULAN[bIdx]}`;
+                if (submitBtn) submitBtn.disabled = true;
+                if (submitBtn) submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+                tbody.innerHTML = SPM_INDICATORS.map(ind => {
+                    const val = state.desa.reduce((sum, d) => sum + Number((d.capaian[ind.id] || [])[bIdx] || 0), 0);
+                    const sas = state.desa.reduce((sum, d) => sum + Number(d.sasaran[ind.id] || 0), 0);
+                    return `
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-2.5">
+                                <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span>
+                                <span class="text-xs sm:text-sm font-medium text-slate-800">${ind.short}</span>
+                            </td>
+                            <td class="px-3 py-2.5 text-right font-bold text-slate-800">${val.toLocaleString('id-ID')}</td>
+                            <td class="px-4 py-2.5 text-right text-slate-500 text-xs">${sas.toLocaleString('id-ID')}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                if (cards) {
+                    cards.innerHTML = SPM_INDICATORS.map(ind => {
+                        const val = state.desa.reduce((sum, d) => sum + Number((d.capaian[ind.id] || [])[bIdx] || 0), 0);
+                        const sas = state.desa.reduce((sum, d) => sum + Number(d.sasaran[ind.id] || 0), 0);
+                        return `
+                            <div class="p-3.5 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">${ind.kode}</span>
+                                    <p class="text-sm font-semibold text-slate-800 truncate mt-0.5">${ind.short}</p>
+                                    <p class="text-[11px] text-slate-500">Terlayani: <strong class="text-slate-800">${val.toLocaleString('id-ID')}</strong> / Sasaran ${sas.toLocaleString('id-ID')}</p>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                renderInputLogs('all', bIdx);
+                lucide.createIcons();
+                return;
+            }
+
+            if (submitBtn) submitBtn.disabled = false;
+            if (submitBtn) submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+
+            const d = state.desa.find(x => x.id === dId);
+            if (!d) return;
+            document.getElementById('preview-title').textContent = `Data ${d.nama} • ${BULAN[bIdx]}`;
+            tbody.innerHTML = SPM_INDICATORS.map(ind => {
+                const val = Number((d.capaian[ind.id] || [])[bIdx] || 0);
+                const sas = Number(d.sasaran[ind.id] || 0);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-2.5">
+                            <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span>
+                            <span class="text-xs sm:text-sm font-medium text-slate-800">${ind.short}</span>
+                        </td>
+                        <td class="px-3 py-2.5 text-right font-bold text-slate-800">${val}</td>
+                        <td class="px-4 py-2.5 text-right text-slate-500 text-xs">${sas}</td>
+                    </tr>
+                `;
+            }).join('');
+            if (cards) {
+                cards.innerHTML = SPM_INDICATORS.map(ind => {
+                    const val = Number((d.capaian[ind.id] || [])[bIdx] || 0);
+                    const sas = Number(d.sasaran[ind.id] || 0);
+                    return `
+                        <div class="p-3.5 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">${ind.kode}</span>
+                                <p class="text-sm font-semibold text-slate-800 truncate mt-0.5">${ind.short}</p>
+                                <p class="text-[11px] text-slate-500">Terlayani: <strong class="text-slate-800">${val}</strong> / Sasaran ${sas}</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            renderInputLogs(dId, bIdx);
+            prefillJumlahInput();
+            lucide.createIcons();
+        }
+
+        function simpanCapaian(e) {
+            e.preventDefault();
+            const dId = document.getElementById('inp-desa').value;
+            if (dId === 'all') {
+                showToast('Pilih desa spesifik terlebih dahulu untuk menyimpan input', 'error');
+                return;
+            }
+            const bIdx = parseInt(document.getElementById('inp-bulan').value, 10);
+            const iId = document.getElementById('inp-indikator').value;
+            const nama = document.getElementById('inp-nama').value.trim();
+            const nik = document.getElementById('inp-nik').value.trim();
+
+            const d = state.desa.find(x => x.id === dId);
+            if (!d || !nama || !nik) {
+                showToast('Nama dan Nomor NIK wajib diisi', 'error');
+                return;
+            }
+
+            if (!state.logs) state.logs = [];
+
+            const today = new Date().toISOString().slice(0, 10);
+            const isDuplicate = state.logs.some(l =>
+                l.nama.trim().toLowerCase() === nama.toLowerCase() &&
+                l.nik.trim() === nik &&
+                (l.waktu || '').slice(0, 10) === today
+            );
+            if (isDuplicate) {
+                showToast(`Ditolak: ${nama} (${nik}) sudah terinput hari ini`, 'error');
+                return;
+            }
+
+            if (!d.capaian[iId]) d.capaian[iId] = Array(12).fill(0);
+            const newTotal = Number(d.capaian[iId][bIdx] || 0) + 1;
+            d.capaian[iId][bIdx] = newTotal;
+
+            state.logs.push({
+                id: 'log_' + Date.now(),
+                desaId: dId,
+                bulanIdx: bIdx,
+                indikatorId: iId,
+                nama,
+                nik,
+                jumlah: 1,
+                waktu: new Date().toISOString()
+            });
+            document.getElementById('inp-nama').value = '';
+            document.getElementById('inp-nik').value = '';
+            document.getElementById('inp-nama').focus();
+
+            saveData();
+            renderInputPreview();
+            renderDashboard();
+            renderRekap();
+            const ind = SPM_INDICATORS.find(x => x.id === iId);
+            showToast(`Tersimpan: ${nama} • ${ind.short} (${BULAN[bIdx]}) = ${newTotal}`);
+        }
+
+        function quickDeleteInput(iId) {
+            const dId = document.getElementById('inp-desa').value;
+            const bIdx = parseInt(document.getElementById('inp-bulan').value, 10);
+            const d = state.desa.find(x => x.id === dId);
+            if (!d) return;
+            if (!d.capaian[iId]) d.capaian[iId] = Array(12).fill(0);
+            d.capaian[iId][bIdx] = 0;
+            if (state.logs) {
+                state.logs = state.logs.filter(l => !(l.desaId === dId && l.bulanIdx === bIdx && l.indikatorId === iId));
+            }
+            saveData();
+            renderInputPreview();
+            renderDashboard();
+            renderRekap();
+            showToast('Angka direset ke 0 & catatan terkait dihapus');
+        }
+
+        // ==================== TAB 3: KELOLA DESA & SASARAN ====================
+        function renderDesaGrid() {
+            const grid = document.getElementById('desa-grid');
+            if (state.desa.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400 border border-dashed">Belum ada desa. Klik "Tambah Desa".</div>`;
+                return;
+            }
+            grid.innerHTML = state.desa.map(d => {
+                const totSas = SPM_INDICATORS.reduce((s, ind) => s + Number(d.sasaran[ind.id] || 0), 0);
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base">${escapeHtml(d.nama)}</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Penduduk: <strong>${Number(d.penduduk).toLocaleString('id-ID')}</strong> jiwa</p>
+                            <div class="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs flex justify-between">
+                                <span class="text-slate-500">Total Sasaran 12 SPM</span>
+                                <span class="font-bold text-teal-700">${totSas.toLocaleString('id-ID')}</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 pt-2 border-t border-slate-100">
+                            <button onclick="${state.sasaranLocked ? "showToast('Buka kunci sasaran terlebih dahulu','error')" : `openDesaModal('${d.id}')`}" class="flex-1 ${state.sasaranLocked ? 'bg-slate-100 text-slate-400' : 'bg-teal-50 hover:bg-teal-100 text-teal-700'} font-bold py-2 rounded-xl text-xs transition flex items-center justify-center gap-1">
+                                <i data-lucide="${state.sasaranLocked ? 'lock' : 'pencil'}" class="w-3.5 h-3.5"></i> ${state.sasaranLocked ? 'Terkunci' : 'Edit Sasaran'}
+                            </button>
+                            <button onclick="${state.sasaranLocked ? "showToast('Buka kunci sasaran terlebih dahulu','error')" : `hapusDesa('${d.id}')`}" class="p-2 ${state.sasaranLocked ? 'text-slate-300' : 'text-rose-500 hover:bg-rose-50'} rounded-xl transition" title="Hapus Desa">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            updateLockUI();
+            lucide.createIcons();
+        }
+
+        function openDesaModal(editId = '') {
+            document.getElementById('desa-edit-id').value = editId;
+            const title = document.getElementById('modal-desa-title');
+            const cont = document.getElementById('sasaran-inputs-container');
+
+            if (editId) {
+                const d = state.desa.find(x => x.id === editId);
+                if (!d) return;
+                title.innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-teal-600"></i> Edit Desa & Sasaran`;
+                document.getElementById('desa-nama').value = d.nama;
+                document.getElementById('desa-penduduk').value = d.penduduk;
+                cont.innerHTML = SPM_INDICATORS.map(ind => `
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">${ind.kode}: ${ind.short}</label>
+                        <input type="number" min="0" required id="sas-${ind.id}" value="${d.sasaran[ind.id] || 0}" class="w-full bg-slate-50 border border-slate-300 text-sm font-semibold rounded-xl px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none">
+                    </div>
+                `).join('');
+            } else {
+                title.innerHTML = `<i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> Tambah Desa Baru`;
+                document.getElementById('desa-nama').value = '';
+                document.getElementById('desa-penduduk').value = 4000;
+                const est = estimateTargets(4000);
+                cont.innerHTML = SPM_INDICATORS.map(ind => `
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">${ind.kode}: ${ind.short}</label>
+                        <input type="number" min="0" required id="sas-${ind.id}" value="${est[ind.id]}" class="w-full bg-slate-50 border border-slate-300 text-sm font-semibold rounded-xl px-3 py-2 focus:ring-2 focus:ring-teal-500 outline-none">
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+            openModal('modal-desa');
+        }
+
+        function isiSasaranOtomatis() {
+            const p = parseInt(document.getElementById('desa-penduduk').value, 10) || 0;
+            if (p <= 0) return showToast('Masukkan jumlah penduduk valid', 'error');
+            const est = estimateTargets(p);
+            SPM_INDICATORS.forEach(ind => {
+                document.getElementById('sas-' + ind.id).value = est[ind.id];
+            });
+            showToast(`Sasaran dihitung otomatis untuk ${p.toLocaleString('id-ID')} jiwa`);
+        }
+
+        function simpanDesa(e) {
+            e.preventDefault();
+            const editId = document.getElementById('desa-edit-id').value;
+            const nama = document.getElementById('desa-nama').value.trim();
+            const penduduk = parseInt(document.getElementById('desa-penduduk').value, 10) || 0;
+            const sasaran = {};
+            SPM_INDICATORS.forEach(ind => {
+                sasaran[ind.id] = parseInt(document.getElementById('sas-' + ind.id).value, 10) || 0;
+            });
+
+            if (editId) {
+                const d = state.desa.find(x => x.id === editId);
+                if (d) { d.nama = nama; d.penduduk = penduduk; d.sasaran = sasaran; }
+                showToast(`Data desa ${nama} diperbarui`);
+            } else {
+                const capaian = {};
+                SPM_INDICATORS.forEach(ind => capaian[ind.id] = Array(12).fill(0));
+                state.desa.push({ id: 'v_' + Date.now(), nama, penduduk, sasaran, capaian });
+                showToast(`Desa ${nama} ditambahkan`);
+            }
+            saveData();
+            closeModal('modal-desa');
+            renderAll();
+        }
+
+        function hapusDesa(id) {
+            const d = state.desa.find(x => x.id === id);
+            if (!d) return;
+            state.desa = state.desa.filter(x => x.id !== id);
+            saveData();
+            renderAll();
+            showToast(`Desa ${d.nama} dihapus`);
+        }
+
+        // ==================== TAB 4: REKAP & EKSPOR ====================
+        function getRekapRows() {
+            const indId = document.getElementById('filter-indikator').value;
+            const bulanKe = parseInt(document.getElementById('filter-bulan').value, 10);
+            const target = (bulanKe / 12) * 100;
+
+            if (indId === 'all') {
+                return {
+                    mode: 'all', bulanKe, target,
+                    title: `Rekapitulasi 12 Indikator SPM (s.d. ${BULAN[bulanKe - 1]})`,
+                    colLabel: 'Indikator SPM',
+                    rows: SPM_INDICATORS.map(ind => {
+                        let sas = 0, kum = 0;
+                        state.desa.forEach(d => {
+                            sas += Number(d.sasaran[ind.id] || 0);
+                            kum += (d.capaian[ind.id] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
+                        });
+                        const persen = sas > 0 ? (kum / sas) * 100 : 0;
+                        return { nama: `${ind.kode} - ${ind.nama}`, sasaran: sas, kumulatif: kum, persen, gap: persen - target, status: getStatus(persen, target) };
+                    })
+                };
+            } else {
+                const ind = SPM_INDICATORS.find(x => x.id === indId);
+                return {
+                    mode: 'single', bulanKe, target,
+                    title: `Rekapitulasi PWS: ${ind.nama} (s.d. ${BULAN[bulanKe - 1]})`,
+                    colLabel: 'Nama Desa',
+                    rows: state.desa.map(d => {
+                        const sas = Number(d.sasaran[indId] || 0);
+                        const kum = (d.capaian[indId] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
+                        const persen = sas > 0 ? (kum / sas) * 100 : 0;
+                        return { nama: d.nama, sasaran: sas, kumulatif: kum, persen, gap: persen - target, status: getStatus(persen, target) };
+                    }).sort((a, b) => b.persen - a.persen)
+                };
+            }
+        }
+
+        function renderRekap() {
+            const data = getRekapRows();
+            document.getElementById('rekap-table-title').textContent = data.title;
+            document.getElementById('rekap-col-nama').textContent = data.colLabel;
+
+            const tbody = document.getElementById('rekap-table-body');
+            tbody.innerHTML = data.rows.map(r => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(r.nama)}</td>
+                    <td class="px-4 py-3 text-right text-slate-600">${r.sasaran.toLocaleString('id-ID')}</td>
+                    <td class="px-4 py-3 text-right font-semibold text-slate-800">${r.kumulatif.toLocaleString('id-ID')}</td>
+                    <td class="px-4 py-3 text-right font-bold" style="color:${r.status.color}">${r.persen.toFixed(1).replace('.', ',')}%</td>
+                    <td class="px-4 py-3 text-right text-slate-500">${data.target.toFixed(1).replace('.', ',')}%</td>
+                    <td class="px-4 py-3 text-right font-semibold ${r.gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.gap >= 0 ? '+' : ''}${r.gap.toFixed(1).replace('.', ',')}%</td>
+                    <td class="px-4 py-3 text-center">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${r.status.badge}">${r.status.label}</span>
+                    </td>
+                </tr>
+            `).join('');
+
+            const totSas = data.rows.reduce((s, r) => s + r.sasaran, 0);
+            const totKum = data.rows.reduce((s, r) => s + r.kumulatif, 0);
+            const totPersen = totSas > 0 ? (totKum / totSas) * 100 : 0;
+            const totGap = totPersen - data.target;
+            const st = getStatus(totPersen, data.target);
+
+            document.getElementById('rekap-table-foot').innerHTML = `
+                <tr>
+                    <td class="px-4 py-3">TOTAL PUSKESMAS</td>
+                    <td class="px-4 py-3 text-right">${totSas.toLocaleString('id-ID')}</td>
+                    <td class="px-4 py-3 text-right">${totKum.toLocaleString('id-ID')}</td>
+                    <td class="px-4 py-3 text-right" style="color:${st.color}">${totPersen.toFixed(1).replace('.', ',')}%</td>
+                    <td class="px-4 py-3 text-right">${data.target.toFixed(1).replace('.', ',')}%</td>
+                    <td class="px-4 py-3 text-right ${totGap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${totGap >= 0 ? '+' : ''}${totGap.toFixed(1).replace('.', ',')}%</td>
+                    <td class="px-4 py-3 text-center"><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${st.badge}">${st.label}</span></td>
+                </tr>
+            `;
+
+            const mobileCards = document.getElementById('rekap-mobile-cards');
+            if (mobileCards) {
+                mobileCards.innerHTML = data.rows.map(r => `
+                    <div class="p-4 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(r.nama)}</p>
+                            <span class="shrink-0 inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.status.badge}">${r.status.label}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl">
+                            <div><span class="text-slate-400 block text-[10px]">Sasaran</span><strong>${r.sasaran.toLocaleString('id-ID')}</strong></div>
+                            <div><span class="text-slate-400 block text-[10px]">Terlayani</span><strong>${r.kumulatif.toLocaleString('id-ID')}</strong></div>
+                            <div class="text-right"><span class="text-slate-400 block text-[10px]">Capaian</span><strong style="color:${r.status.color}">${r.persen.toFixed(1).replace('.', ',')}%</strong></div>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-slate-500 px-0.5">
+                            <span>Target: ${data.target.toFixed(1).replace('.', ',')}%</span>
+                            <span class="font-semibold ${r.gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">Gap: ${r.gap >= 0 ? '+' : ''}${r.gap.toFixed(1).replace('.', ',')}%</span>
+                        </div>
+                    </div>
+                `).join('') + `
+                    <div class="p-4 bg-teal-50/80 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-teal-900">TOTAL PUSKESMAS</span>
+                            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${st.badge}">${st.label}</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-bold text-slate-800">
+                            <span>${totKum.toLocaleString('id-ID')} / ${totSas.toLocaleString('id-ID')}</span>
+                            <span style="color:${st.color}">${totPersen.toFixed(1).replace('.', ',')}%</span>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function exportCSV() {
+            const data = getRekapRows();
+            const tahun = document.getElementById('filter-tahun').value;
+            let csv = `${data.colLabel},Sasaran,Kumulatif Terlayani,% Capaian,Target %,Gap %,Status\n`;
+            data.rows.forEach(r => {
+                csv += `"${r.nama}",${r.sasaran},${r.kumulatif},${r.persen.toFixed(1)},${data.target.toFixed(1)},${r.gap.toFixed(1)},"${r.status.label}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `PWS_12SPM_Pasongsongan_${BULAN[data.bulanKe - 1]}_${tahun}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File CSV berhasil diunduh');
+        }
+
+        function resetDataContoh() {
+            state = createDefaultData();
+            saveData();
+            closeModal('modal-reset');
+            renderAll();
+            showToast('Data dikembalikan ke 5 desa contoh');
+        }
+
+        function escapeHtml(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        // ==================== INIT ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+
+            // Isi dropdown filter indikator & input indikator
+            const filterInd = document.getElementById('filter-indikator');
+            const inpInd = document.getElementById('inp-indikator');
+            SPM_INDICATORS.forEach(ind => {
+                filterInd.innerHTML += `<option value="${ind.id}">${ind.kode}. ${ind.nama}</option>`;
+                inpInd.innerHTML += `<option value="${ind.id}">${ind.kode}. ${ind.nama}</option>`;
+            });
+
+            // Isi dropdown bulan (default bulan berjalan)
+            const curMonth = new Date().getMonth(); // 0-11
+            const filterBulan = document.getElementById('filter-bulan');
+            const inpBulan = document.getElementById('inp-bulan');
+            BULAN.forEach((b, idx) => {
+                const targetPct = (((idx + 1) / 12) * 100).toFixed(0);
+                filterBulan.innerHTML += `<option value="${idx + 1}" ${idx === curMonth ? 'selected' : ''}>s.d. ${b} (Target ${targetPct}%)</option>`;
+                inpBulan.innerHTML += `<option value="${idx}" ${idx === curMonth ? 'selected' : ''}>${b}</option>`;
+            });
+
+            renderAll();
+            renderInputPreview();
+        });
+    </script>
+</body>
+</html>
+```
