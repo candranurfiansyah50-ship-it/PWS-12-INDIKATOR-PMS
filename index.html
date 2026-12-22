@@ -12,6 +12,10 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Firebase SDK (Compat CDN agar bisa langsung jalan di HTML statis) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
@@ -537,8 +541,8 @@
                 <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
             </div>
             <div>
-                <h3 class="font-bold text-slate-800 text-base">Reset ke Data Awal?</h3>
-                <p class="text-xs text-slate-500 mt-1">Semua perubahan akan dikembalikan ke 5 desa contoh wilayah Puskesmas Pasongsongan.</p>
+                <h3 class="font-bold text-slate-800 text-base">Kosongkan Semua Data?</h3>
+                <p class="text-xs text-slate-500 mt-1">Semua data desa, sasaran, capaian, dan catatan input akan dikosongkan.</p>
             </div>
             <div class="flex gap-2 pt-2">
                 <button onclick="closeModal('modal-reset')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">Batal</button>
@@ -548,7 +552,7 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'pws_12spm_pasongsongan_v1';
+        const STORAGE_KEY = 'pws_12spm_pasongsongan_v2';
         const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
         const INITIAL_VILLAGES = [
             { id: 'v_1', nama: 'Pasongsongan', penduduk: 6200 },
@@ -572,7 +576,25 @@
             { id: 'spm12', kode: 'SPM 12', short: 'Risiko HIV', nama: 'Pelayanan Kesehatan Orang dengan Risiko Terinfeksi HIV', ratio: 0.025 }
         ];
 
-        let state = { desa: [], sasaranLocked: false };
+        // ==================== KONFIGURASI & INISIALISASI FIREBASE ====================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDAaC8AtLHJX0XnXJddaHHqyRrpZcyet8g",
+            authDomain: "pemantauan-wilayah-setempat.firebaseapp.com",
+            databaseURL: "https://pemantauan-wilayah-setempat-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "pemantauan-wilayah-setempat",
+            storageBucket: "pemantauan-wilayah-setempat.firebasestorage.app",
+            messagingSenderId: "755756859189",
+            appId: "1:755756859189:web:1c8771aa95a45a10e2567c",
+            measurementId: "G-9LZP50DSSS"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const analytics = (typeof firebase.analytics === 'function') ? firebase.analytics() : null;
+        const db = firebase.database();
+        const DB_PATH = 'pws_12spm_pasongsongan';
+        let isRemoteUpdate = false;
+
+        let state = { desa: [], logs: [], sasaranLocked: false };
         let mainChart = null;
         let desaChart = null;
 
@@ -629,36 +651,49 @@
         }
 
         function createDefaultData() {
-            // Tingkat performa contoh per desa agar warna Hijau/Kuning/Merah terlihat jelas
-            const perf = [1.02, 0.88, 0.96, 0.65, 0.78];
             return {
                 sasaranLocked: false,
-                desa: INITIAL_VILLAGES.map((v, idx) => {
-                    const sasaran = estimateTargets(v.penduduk);
-                    const capaian = {};
-                    SPM_INDICATORS.forEach((ind, iIdx) => {
-                        const factor = Math.max(0.45, Math.min(1.05, perf[idx] + ((iIdx % 3) - 1) * 0.07));
-                        const totalYearly = Math.round(sasaran[ind.id] * factor);
-                        const perMonth = totalYearly / 12;
-                        const arr = [];
-                        for (let m = 0; m < 12; m++) {
-                            arr.push(Math.max(0, Math.round(perMonth * (0.85 + ((m + idx) % 4) * 0.1))));
-                        }
-                        capaian[ind.id] = arr;
-                    });
-                    return { id: v.id, nama: v.nama, penduduk: v.penduduk, sasaran, capaian };
-                })
+                desa: [],
+                logs: []
+            };
+        }
+
+        function normalizeState(raw) {
+            if (!raw || typeof raw !== 'object') return createDefaultData();
+            return {
+                sasaranLocked: Boolean(raw.sasaranLocked),
+                desa: Array.isArray(raw.desa) ? raw.desa : (raw.desa ? Object.values(raw.desa) : []),
+                logs: Array.isArray(raw.logs) ? raw.logs : (raw.logs ? Object.values(raw.logs) : [])
             };
         }
 
         function loadData() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                state = raw ? JSON.parse(raw) : createDefaultData();
-                if (!raw) saveData();
+                state = raw ? normalizeState(JSON.parse(raw)) : createDefaultData();
             } catch {
                 state = createDefaultData();
             }
+
+            // Sinkronisasi real-time dari Firebase Realtime Database
+            db.ref(DB_PATH).on('value', (snapshot) => {
+                const val = snapshot.val();
+                isRemoteUpdate = true;
+                if (val) {
+                    state = normalizeState(val);
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    } catch {}
+                } else {
+                    state = createDefaultData();
+                }
+                renderAll();
+                renderInputPreview();
+                isRemoteUpdate = false;
+            }, (err) => {
+                console.error('Firebase read error:', err);
+                showToast('Gagal terhubung ke Firebase (mode lokal aktif)', 'error');
+            });
         }
 
         function saveData() {
@@ -666,6 +701,12 @@
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             } catch {
                 showToast('Gagal menyimpan data di browser', 'error');
+            }
+            if (!isRemoteUpdate && typeof db !== 'undefined') {
+                db.ref(DB_PATH).set(state).catch((err) => {
+                    console.error('Firebase write error:', err);
+                    showToast('Gagal sinkron ke Firebase', 'error');
+                });
             }
         }
 
@@ -1606,7 +1647,7 @@
             saveData();
             closeModal('modal-reset');
             renderAll();
-            showToast('Data dikembalikan ke 5 desa contoh');
+            showToast('Semua data berhasil dikosongkan');
         }
 
         function escapeHtml(s) {
