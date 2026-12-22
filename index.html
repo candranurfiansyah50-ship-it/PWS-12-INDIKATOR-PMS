@@ -14,6 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Firebase SDK (Compat CDN agar bisa langsung jalan di HTML statis) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
     <!-- Lucide Icons CDN -->
@@ -78,7 +79,52 @@
 </head>
 <body class="text-slate-800 pb-24 md:pb-8 min-h-screen flex flex-col">
 
-    <div id="app-shell" class="min-h-screen flex flex-col w-full">
+    <!-- ==================== OVERLAY LOGIN ==================== -->
+    <div id="auth-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-800 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 space-y-6">
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 bg-teal-100 text-teal-700 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+                    <i data-lucide="shield-check" class="w-8 h-8"></i>
+                </div>
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight">PWS 12 Indikator SPM</h1>
+                <p class="text-xs text-slate-500">UPT Puskesmas Pasongsongan • Kabupaten Sumenep</p>
+            </div>
+
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Email Akun Bersama</label>
+                    <div class="relative">
+                        <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="email" id="login-email" required placeholder="petugas@pws-pasongsongan.id" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl pl-10 pr-3.5 py-3 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="login-password" required placeholder="Masukkan password" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl pl-10 pr-3.5 py-3 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none">
+                    </div>
+                </div>
+
+                <div id="login-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium px-3.5 py-2.5 rounded-xl flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span id="login-error-text">Email atau password salah.</span>
+                </div>
+
+                <button type="submit" id="btn-login" class="w-full bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Masuk ke Aplikasi</span>
+                </button>
+            </form>
+
+            <div class="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-[11px] text-teal-800 leading-relaxed flex items-start gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i>
+                <span>Satu akun dapat digunakan bersamaan oleh beberapa petugas di HP maupun komputer. Data tersinkronisasi otomatis secara <em>real-time</em>.</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-shell" class="hidden min-h-screen flex-col w-full">
 
     <!-- Toast Notification -->
     <div id="toast" class="fixed top-4 right-4 left-4 md:left-auto z-50 hidden transition-all duration-300">
@@ -118,7 +164,7 @@
                     </button>
                 </nav>
 
-                <!-- Switch Mode Tampilan (Desktop / Mobile) & Tombol Cepat -->
+                <!-- Switch Mode Tampilan (Desktop / Mobile), Akun & Tombol Cepat -->
                 <div class="flex items-center gap-2">
                     <div class="hidden sm:flex items-center bg-teal-900/35 p-0.5 rounded-lg border border-white/15" title="Ubah Mode Tampilan">
                         <button type="button" onclick="setViewMode('desktop')" id="btn-mode-desktop" class="px-2 py-1 rounded-md text-xs font-bold flex items-center gap-1 bg-white text-teal-800 transition">
@@ -128,6 +174,11 @@
                             <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> <span class="hidden lg:inline">Mobile</span>
                         </button>
                     </div>
+                    <!-- Info Akun & Tombol Keluar -->
+                    <button type="button" onclick="handleLogout()" title="Keluar dari akun" class="bg-teal-900/40 hover:bg-rose-600 text-white border border-white/20 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span class="hidden xl:inline max-w-[120px] truncate" id="header-user-email">Keluar</span>
+                    </button>
                     <!-- Tombol Cepat Mobile -->
                     <button type="button" onclick="switchTab('input')" class="mobile-btn-only md:hidden bg-white text-teal-700 hover:bg-teal-50 px-3 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1">
                         <i data-lucide="plus" class="w-4 h-4"></i> Input
@@ -157,15 +208,12 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Indikator SPM Kesehatan</label>
                     <select id="filter-indikator" onchange="renderAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none">
                         <option value="all">📊 Ringkasan Semua 12 Indikator SPM</option>
-                        <!-- Opsi 1-12 diisi JS -->
                     </select>
                 </div>
                 <div class="grid grid-cols-2 sm:col-span-6 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">s.d. Bulan</label>
-                        <select id="filter-bulan" onchange="renderAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none">
-                            <!-- Opsi Jan-Des diisi JS -->
-                        </select>
+                        <select id="filter-bulan" onchange="renderAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none"></select>
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Tahun</label>
@@ -229,7 +277,7 @@
                 </div>
             </div>
 
-            <!-- ==================== BAGIAN BARU: CAPAIAN PER DESA ==================== -->
+            <!-- ==================== CAPAIAN PER DESA ==================== -->
             <div id="desa-achievement-section" class="space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
@@ -256,9 +304,7 @@
                 </div>
 
                 <!-- Grid Kartu Capaian per Desa -->
-                <div id="dashboard-desa-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    <!-- Diisi JS -->
-                </div>
+                <div id="dashboard-desa-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
             </div>
 
             <!-- Ringkasan Mini 12 Indikator (Hanya muncul saat mode "all") -->
@@ -270,9 +316,7 @@
                     </h2>
                     <span class="text-[11px] text-slate-500">Klik indikator untuk filter per desa</span>
                 </div>
-                <div id="summary-12-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    <!-- Diisi JS -->
-                </div>
+                <div id="summary-12-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
             </div>
 
             <!-- Info Cepat -->
@@ -391,9 +435,7 @@
                 </div>
             </div>
 
-            <div id="desa-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <!-- Diisi JS -->
-            </div>
+            <div id="desa-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
 
         <!-- ==================== TAB 4: REKAP & EKSPOR ==================== -->
@@ -522,9 +564,7 @@
                     </button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="sasaran-inputs-container">
-                    <!-- 12 Input Sasaran diisi JS -->
-                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="sasaran-inputs-container"></div>
 
                 <div class="flex gap-2 pt-3 border-t border-slate-100 sticky bottom-0 bg-white">
                     <button type="button" onclick="closeModal('modal-desa')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-sm">Batal</button>
@@ -554,13 +594,6 @@
     <script>
         const STORAGE_KEY = 'pws_12spm_pasongsongan_v2';
         const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-        const INITIAL_VILLAGES = [
-            { id: 'v_1', nama: 'Pasongsongan', penduduk: 6200 },
-            { id: 'v_2', nama: 'Padangdangan', penduduk: 4800 },
-            { id: 'v_3', nama: 'Panaongan', penduduk: 4100 },
-            { id: 'v_4', nama: 'Lebeng Barat', penduduk: 3900 },
-            { id: 'v_5', nama: 'Lebeng Timur', penduduk: 3500 }
-        ];
         const SPM_INDICATORS = [
             { id: 'spm1', kode: 'SPM 1', short: 'Ibu Hamil', nama: 'Pelayanan Kesehatan Ibu Hamil', ratio: 0.0165 },
             { id: 'spm2', kode: 'SPM 2', short: 'Ibu Bersalin', nama: 'Pelayanan Kesehatan Ibu Bersalin', ratio: 0.01575 },
@@ -590,13 +623,61 @@
 
         firebase.initializeApp(firebaseConfig);
         const analytics = (typeof firebase.analytics === 'function') ? firebase.analytics() : null;
+        const auth = firebase.auth();
         const db = firebase.database();
         const DB_PATH = 'pws_12spm_pasongsongan';
         let isRemoteUpdate = false;
+        let dbListenerActive = false;
 
         let state = { desa: [], logs: [], sasaranLocked: false };
         let mainChart = null;
         let desaChart = null;
+
+        // ==================== FITUR LOGIN (MULTI-USER 1 AKUN) ====================
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error');
+            const errText = document.getElementById('login-error-text');
+            const btn = document.getElementById('btn-login');
+
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerHTML = `<span>Memverifikasi...</span>`;
+
+            auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+                .then(() => auth.signInWithEmailAndPassword(email, password))
+                .catch((err) => {
+                    let msg = 'Gagal masuk. Periksa kembali email dan password.';
+                    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+                        msg = 'Email atau password salah.';
+                    } else if (err.code === 'auth/too-many-requests') {
+                        msg = 'Terlalu banyak percobaan gagal. Coba beberapa saat lagi.';
+                    } else if (err.code === 'auth/network-request-failed') {
+                        msg = 'Koneksi internet bermasalah.';
+                    }
+                    errText.textContent = msg;
+                    errBox.classList.remove('hidden');
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i><span>Masuk ke Aplikasi</span>`;
+                    lucide.createIcons();
+                });
+        }
+
+        function handleLogout() {
+            if (dbListenerActive) {
+                db.ref(DB_PATH).off('value');
+                dbListenerActive = false;
+            }
+            auth.signOut().then(() => {
+                showToast('Berhasil keluar dari akun');
+            }).catch((err) => {
+                console.error('Logout error:', err);
+            });
+        }
 
         // ==================== SWITCH MODE DESKTOP / MOBILE ====================
         function setViewMode(mode) {
@@ -641,7 +722,7 @@
             lucide.createIcons();
         }
 
-        // ==================== GENERATOR DATA CONTOH REALISTIS ====================
+        // ==================== GENERATOR DATA & STATE ====================
         function estimateTargets(penduduk) {
             const t = {};
             SPM_INDICATORS.forEach(ind => {
@@ -651,11 +732,7 @@
         }
 
         function createDefaultData() {
-            return {
-                sasaranLocked: false,
-                desa: [],
-                logs: []
-            };
+            return { sasaranLocked: false, desa: [], logs: [] };
         }
 
         function normalizeState(raw) {
@@ -675,15 +752,15 @@
                 state = createDefaultData();
             }
 
-            // Sinkronisasi real-time dari Firebase Realtime Database
+            if (dbListenerActive) return;
+            dbListenerActive = true;
+
             db.ref(DB_PATH).on('value', (snapshot) => {
                 const val = snapshot.val();
                 isRemoteUpdate = true;
                 if (val) {
                     state = normalizeState(val);
-                    try {
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                    } catch {}
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
                 } else {
                     state = createDefaultData();
                 }
@@ -692,7 +769,7 @@
                 isRemoteUpdate = false;
             }, (err) => {
                 console.error('Firebase read error:', err);
-                showToast('Gagal terhubung ke Firebase (mode lokal aktif)', 'error');
+                showToast('Gagal terhubung ke Firebase (periksa Rules/Auth)', 'error');
             });
         }
 
@@ -702,7 +779,7 @@
             } catch {
                 showToast('Gagal menyimpan data di browser', 'error');
             }
-            if (!isRemoteUpdate && typeof db !== 'undefined') {
+            if (!isRemoteUpdate && auth.currentUser) {
                 db.ref(DB_PATH).set(state).catch((err) => {
                     console.error('Firebase write error:', err);
                     showToast('Gagal sinkron ke Firebase', 'error');
@@ -803,7 +880,6 @@
 
             desaCountBadge.textContent = `${state.desa.length} Desa`;
 
-            // Hitung agregat per desa (digunakan di mode "all" maupun untuk detail modal)
             const desaAggRows = state.desa.map(d => {
                 let totSas = 0, totKum = 0, amanCount = 0, pantauCount = 0, merahCount = 0;
                 let sumPersen = 0;
@@ -822,24 +898,10 @@
                 const persen = totSas > 0 ? (totKum / totSas) * 100 : 0;
                 const avgPersen = SPM_INDICATORS.length > 0 ? sumPersen / SPM_INDICATORS.length : 0;
                 const status = getStatus(persen, target);
-                return {
-                    id: d.id,
-                    nama: d.nama,
-                    penduduk: d.penduduk,
-                    totSas,
-                    totKum,
-                    persen,
-                    avgPersen,
-                    gap: persen - target,
-                    status,
-                    amanCount,
-                    pantauCount,
-                    merahCount
-                };
+                return { id: d.id, nama: d.nama, penduduk: d.penduduk, totSas, totKum, persen, avgPersen, gap: persen - target, status, amanCount, pantauCount, merahCount };
             }).sort((a, b) => b.persen - a.persen);
 
             if (indId === 'all') {
-                // Hitung agregat ke-12 indikator
                 const indRows = SPM_INDICATORS.map(ind => {
                     let totSas = 0, totKum = 0, merahDesa = 0;
                     state.desa.forEach(d => {
@@ -874,24 +936,13 @@
                 document.getElementById('chart-title').textContent = 'Ringkasan Capaian 12 Indikator SPM (%)';
                 document.getElementById('chart-subtitle').textContent = `Rata-rata Puskesmas Pasongsongan s.d. ${BULAN[bulanKe - 1]}`;
 
-                drawChart(
-                    indRows.map(r => r.short),
-                    indRows.map(r => Number(r.persen.toFixed(1))),
-                    indRows.map(r => r.status.color),
-                    target
-                );
+                drawChart(indRows.map(r => r.short), indRows.map(r => Number(r.persen.toFixed(1))), indRows.map(r => r.status.color), target);
 
-                // Render Bagian Capaian per Desa (Agregat 12 Indikator)
                 desaSectionTitle.innerHTML = `<i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> <span>Capaian per Desa (Agregat 12 Indikator SPM)</span>`;
                 desaSectionSub.textContent = `Diurutkan dari capaian tertinggi ke terendah s.d. ${BULAN[bulanKe - 1]} • Klik kartu desa untuk detail 12 indikator`;
                 desaChartCard.classList.remove('hidden');
 
-                drawDesaChart(
-                    desaAggRows.map(r => r.nama),
-                    desaAggRows.map(r => Number(r.persen.toFixed(1))),
-                    desaAggRows.map(r => r.status.color),
-                    target
-                );
+                drawDesaChart(desaAggRows.map(r => r.nama), desaAggRows.map(r => Number(r.persen.toFixed(1))), desaAggRows.map(r => r.status.color), target);
 
                 desaGrid.innerHTML = desaAggRows.map((d, idx) => `
                     <div onclick="openDetailDesaModal('${d.id}')" class="cursor-pointer bg-white hover:border-teal-400 hover:shadow-md rounded-2xl p-4 shadow-sm border border-slate-200/80 transition flex flex-col justify-between gap-3">
@@ -905,7 +956,6 @@
                             </div>
                             <span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${d.status.badge}">${d.status.label}</span>
                         </div>
-
                         <div>
                             <div class="flex items-end justify-between text-xs mb-1.5">
                                 <span class="text-slate-500">${d.totKum.toLocaleString('id-ID')} / ${d.totSas.toLocaleString('id-ID')}</span>
@@ -919,7 +969,6 @@
                                 <span class="font-semibold ${d.gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">Gap: ${d.gap >= 0 ? '+' : ''}${d.gap.toFixed(1).replace('.', ',')}%</span>
                             </div>
                         </div>
-
                         <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
                             <div class="flex items-center gap-1.5">
                                 <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">${d.amanCount} Aman</span>
@@ -949,7 +998,6 @@
                     </div>
                 `).join('');
             } else {
-                // Mode 1 Indikator: Bandingkan per Desa
                 const ind = SPM_INDICATORS.find(x => x.id === indId);
                 const rows = state.desa.map(d => {
                     const s = Number(d.sasaran[indId] || 0);
@@ -978,14 +1026,8 @@
                 document.getElementById('chart-title').textContent = `Grafik PWS: ${ind.nama}`;
                 document.getElementById('chart-subtitle').textContent = `Capaian kumulatif per desa s.d. ${BULAN[bulanKe - 1]} (urut tertinggi → terendah)`;
 
-                drawChart(
-                    rows.map(r => r.nama),
-                    rows.map(r => Number(r.persen.toFixed(1))),
-                    rows.map(r => r.status.color),
-                    target
-                );
+                drawChart(rows.map(r => r.nama), rows.map(r => Number(r.persen.toFixed(1))), rows.map(r => r.status.color), target);
 
-                // Pada mode 1 indikator, sembunyikan chart desa duplikat tapi tetap tampilkan kartu peringkat desa
                 desaChartCard.classList.add('hidden');
                 desaSectionTitle.innerHTML = `<i data-lucide="map-pin" class="w-5 h-5 text-teal-600"></i> <span>Peringkat Desa: ${ind.kode} - ${ind.short}</span>`;
                 desaSectionSub.textContent = `Klik kartu desa untuk melihat seluruh 12 indikator di desa tersebut`;
@@ -1031,25 +1073,8 @@
                 data: {
                     labels,
                     datasets: [
-                        {
-                            label: '% Capaian Kumulatif',
-                            data: values,
-                            backgroundColor: colors,
-                            borderRadius: 7,
-                            maxBarThickness: 54,
-                            order: 2
-                        },
-                        {
-                            label: `Target Proporsional (${target.toFixed(1)}%)`,
-                            data: labels.map(() => Number(target.toFixed(1))),
-                            type: 'line',
-                            borderColor: '#1e293b',
-                            borderWidth: 2,
-                            borderDash: [6, 4],
-                            pointRadius: 0,
-                            fill: false,
-                            order: 1
-                        }
+                        { label: '% Capaian Kumulatif', data: values, backgroundColor: colors, borderRadius: 7, maxBarThickness: 54, order: 2 },
+                        { label: `Target Proporsional (${target.toFixed(1)}%)`, data: labels.map(() => Number(target.toFixed(1))), type: 'line', borderColor: '#1e293b', borderWidth: 2, borderDash: [6, 4], pointRadius: 0, fill: false, order: 1 }
                     ]
                 },
                 options: {
@@ -1057,16 +1082,8 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                            suggestedMax: Math.max(100, Math.ceil(target + 10)),
-                            ticks: { callback: v => v + '%', font: { size: 11 } },
-                            grid: { color: '#f1f5f9' }
-                        },
-                        x: {
-                            ticks: { font: { size: 11, weight: '600' } },
-                            grid: { display: false }
-                        }
+                        y: { beginAtZero: true, suggestedMax: Math.max(100, Math.ceil(target + 10)), ticks: { callback: v => v + '%', font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+                        x: { ticks: { font: { size: 11, weight: '600' } }, grid: { display: false } }
                     }
                 }
             });
@@ -1082,25 +1099,8 @@
                 data: {
                     labels,
                     datasets: [
-                        {
-                            label: '% Capaian Agregat Desa',
-                            data: values,
-                            backgroundColor: colors,
-                            borderRadius: 7,
-                            maxBarThickness: 64,
-                            order: 2
-                        },
-                        {
-                            label: `Target Proporsional (${target.toFixed(1)}%)`,
-                            data: labels.map(() => Number(target.toFixed(1))),
-                            type: 'line',
-                            borderColor: '#1e293b',
-                            borderWidth: 2,
-                            borderDash: [6, 4],
-                            pointRadius: 0,
-                            fill: false,
-                            order: 1
-                        }
+                        { label: '% Capaian Agregat Desa', data: values, backgroundColor: colors, borderRadius: 7, maxBarThickness: 64, order: 2 },
+                        { label: `Target Proporsional (${target.toFixed(1)}%)`, data: labels.map(() => Number(target.toFixed(1))), type: 'line', borderColor: '#1e293b', borderWidth: 2, borderDash: [6, 4], pointRadius: 0, fill: false, order: 1 }
                     ]
                 },
                 options: {
@@ -1108,16 +1108,8 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                            suggestedMax: Math.max(100, Math.ceil(target + 10)),
-                            ticks: { callback: v => v + '%', font: { size: 11 } },
-                            grid: { color: '#f1f5f9' }
-                        },
-                        x: {
-                            ticks: { font: { size: 11, weight: '600' } },
-                            grid: { display: false }
-                        }
+                        y: { beginAtZero: true, suggestedMax: Math.max(100, Math.ceil(target + 10)), ticks: { callback: v => v + '%', font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+                        x: { ticks: { font: { size: 11, weight: '600' } }, grid: { display: false } }
                     }
                 }
             });
@@ -1140,8 +1132,7 @@
                 const k = (d.capaian[ind.id] || []).slice(0, bulanKe).reduce((a, b) => a + Number(b || 0), 0);
                 const p = s > 0 ? (k / s) * 100 : 0;
                 const st = getStatus(p, target);
-                totSas += s;
-                totKum += k;
+                totSas += s; totKum += k;
                 if (st.label === 'Aman') aman++;
                 else if (st.label === 'Pantau') pantau++;
                 else merah++;
@@ -1205,19 +1196,14 @@
             }
         }
 
-        function prefillJumlahInput() {
-            // Kolom jumlah terlayani kini otomatis terakumulasi (+1) saat simpan Nama & NIK
-        }
+        function prefillJumlahInput() {}
 
         function renderInputLogs(dId, bIdx) {
             const listEl = document.getElementById('input-log-list');
             const badgeEl = document.getElementById('log-count-badge');
             if (!listEl || !badgeEl) return;
             const isAll = dId === 'all';
-            const logs = (state.logs || [])
-                .filter(l => (isAll || l.desaId === dId) && l.bulanIdx === bIdx)
-                .slice()
-                .reverse();
+            const logs = (state.logs || []).filter(l => (isAll || l.desaId === dId) && l.bulanIdx === bIdx).slice().reverse();
             badgeEl.textContent = `${logs.length} Data`;
             if (logs.length === 0) {
                 listEl.innerHTML = `<div class="p-5 text-center text-xs text-slate-400">Belum ada catatan Nama & NIK untuk ${isAll ? 'seluruh desa' : 'desa ini'} pada bulan ini.</div>`;
@@ -1254,24 +1240,18 @@
 
             if (dId === 'all') {
                 document.getElementById('preview-title').textContent = `Data Seluruh Desa (${state.desa.length} Desa) • ${BULAN[bIdx]}`;
-                if (submitBtn) submitBtn.disabled = true;
-                if (submitBtn) submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
-
+                if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-60', 'cursor-not-allowed'); }
                 tbody.innerHTML = SPM_INDICATORS.map(ind => {
                     const val = state.desa.reduce((sum, d) => sum + Number((d.capaian[ind.id] || [])[bIdx] || 0), 0);
                     const sas = state.desa.reduce((sum, d) => sum + Number(d.sasaran[ind.id] || 0), 0);
                     return `
                         <tr class="hover:bg-slate-50">
-                            <td class="px-4 py-2.5">
-                                <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span>
-                                <span class="text-xs sm:text-sm font-medium text-slate-800">${ind.short}</span>
-                            </td>
+                            <td class="px-4 py-2.5"><span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span><span class="text-xs sm:text-sm font-medium text-slate-800">${ind.short}</span></td>
                             <td class="px-3 py-2.5 text-right font-bold text-slate-800">${val.toLocaleString('id-ID')}</td>
                             <td class="px-4 py-2.5 text-right text-slate-500 text-xs">${sas.toLocaleString('id-ID')}</td>
                         </tr>
                     `;
                 }).join('');
-
                 if (cards) {
                     cards.innerHTML = SPM_INDICATORS.map(ind => {
                         const val = state.desa.reduce((sum, d) => sum + Number((d.capaian[ind.id] || [])[bIdx] || 0), 0);
@@ -1292,9 +1272,7 @@
                 return;
             }
 
-            if (submitBtn) submitBtn.disabled = false;
-            if (submitBtn) submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
-
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('opacity-60', 'cursor-not-allowed'); }
             const d = state.desa.find(x => x.id === dId);
             if (!d) return;
             document.getElementById('preview-title').textContent = `Data ${d.nama} • ${BULAN[bIdx]}`;
@@ -1303,10 +1281,7 @@
                 const sas = Number(d.sasaran[ind.id] || 0);
                 return `
                     <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-2.5">
-                            <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span>
-                            <span class="text-xs sm:text-sm font-medium text-slate-800">${ind.short}</span>
-                        </td>
+                        <td class="px-4 py-2.5"><span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded mr-1">${ind.kode}</span><span class="text-xs sm:text-sm font-medium text-slate-800">${ind.short}</span></td>
                         <td class="px-3 py-2.5 text-right font-bold text-slate-800">${val}</td>
                         <td class="px-4 py-2.5 text-right text-slate-500 text-xs">${sas}</td>
                     </tr>
@@ -1328,54 +1303,37 @@
                 }).join('');
             }
             renderInputLogs(dId, bIdx);
-            prefillJumlahInput();
             lucide.createIcons();
         }
 
         function simpanCapaian(e) {
             e.preventDefault();
             const dId = document.getElementById('inp-desa').value;
-            if (dId === 'all') {
-                showToast('Pilih desa spesifik terlebih dahulu untuk menyimpan input', 'error');
-                return;
-            }
+            if (dId === 'all') { showToast('Pilih desa spesifik terlebih dahulu untuk menyimpan input', 'error'); return; }
             const bIdx = parseInt(document.getElementById('inp-bulan').value, 10);
             const iId = document.getElementById('inp-indikator').value;
             const nama = document.getElementById('inp-nama').value.trim();
             const nik = document.getElementById('inp-nik').value.trim();
 
             const d = state.desa.find(x => x.id === dId);
-            if (!d || !nama || !nik) {
-                showToast('Nama dan Nomor NIK wajib diisi', 'error');
-                return;
-            }
+            if (!d || !nama || !nik) { showToast('Nama dan Nomor NIK wajib diisi', 'error'); return; }
 
             if (!state.logs) state.logs = [];
-
             const today = new Date().toISOString().slice(0, 10);
             const isDuplicate = state.logs.some(l =>
                 l.nama.trim().toLowerCase() === nama.toLowerCase() &&
                 l.nik.trim() === nik &&
                 (l.waktu || '').slice(0, 10) === today
             );
-            if (isDuplicate) {
-                showToast(`Ditolak: ${nama} (${nik}) sudah terinput hari ini`, 'error');
-                return;
-            }
+            if (isDuplicate) { showToast(`Ditolak: ${nama} (${nik}) sudah terinput hari ini`, 'error'); return; }
 
             if (!d.capaian[iId]) d.capaian[iId] = Array(12).fill(0);
             const newTotal = Number(d.capaian[iId][bIdx] || 0) + 1;
             d.capaian[iId][bIdx] = newTotal;
 
             state.logs.push({
-                id: 'log_' + Date.now(),
-                desaId: dId,
-                bulanIdx: bIdx,
-                indikatorId: iId,
-                nama,
-                nik,
-                jumlah: 1,
-                waktu: new Date().toISOString()
+                id: 'log_' + Date.now(), desaId: dId, bulanIdx: bIdx, indikatorId: iId,
+                nama, nik, jumlah: 1, waktu: new Date().toISOString()
             });
             document.getElementById('inp-nama').value = '';
             document.getElementById('inp-nik').value = '';
@@ -1387,23 +1345,6 @@
             renderRekap();
             const ind = SPM_INDICATORS.find(x => x.id === iId);
             showToast(`Tersimpan: ${nama} • ${ind.short} (${BULAN[bIdx]}) = ${newTotal}`);
-        }
-
-        function quickDeleteInput(iId) {
-            const dId = document.getElementById('inp-desa').value;
-            const bIdx = parseInt(document.getElementById('inp-bulan').value, 10);
-            const d = state.desa.find(x => x.id === dId);
-            if (!d) return;
-            if (!d.capaian[iId]) d.capaian[iId] = Array(12).fill(0);
-            d.capaian[iId][bIdx] = 0;
-            if (state.logs) {
-                state.logs = state.logs.filter(l => !(l.desaId === dId && l.bulanIdx === bIdx && l.indikatorId === iId));
-            }
-            saveData();
-            renderInputPreview();
-            renderDashboard();
-            renderRekap();
-            showToast('Angka direset ke 0 & catatan terkait dihapus');
         }
 
         // ==================== TAB 3: KELOLA DESA & SASARAN ====================
@@ -1477,9 +1418,7 @@
             const p = parseInt(document.getElementById('desa-penduduk').value, 10) || 0;
             if (p <= 0) return showToast('Masukkan jumlah penduduk valid', 'error');
             const est = estimateTargets(p);
-            SPM_INDICATORS.forEach(ind => {
-                document.getElementById('sas-' + ind.id).value = est[ind.id];
-            });
+            SPM_INDICATORS.forEach(ind => { document.getElementById('sas-' + ind.id).value = est[ind.id]; });
             showToast(`Sasaran dihitung otomatis untuk ${p.toLocaleString('id-ID')} jiwa`);
         }
 
@@ -1489,9 +1428,7 @@
             const nama = document.getElementById('desa-nama').value.trim();
             const penduduk = parseInt(document.getElementById('desa-penduduk').value, 10) || 0;
             const sasaran = {};
-            SPM_INDICATORS.forEach(ind => {
-                sasaran[ind.id] = parseInt(document.getElementById('sas-' + ind.id).value, 10) || 0;
-            });
+            SPM_INDICATORS.forEach(ind => { sasaran[ind.id] = parseInt(document.getElementById('sas-' + ind.id).value, 10) || 0; });
 
             if (editId) {
                 const d = state.desa.find(x => x.id === editId);
@@ -1568,9 +1505,7 @@
                     <td class="px-4 py-3 text-right font-bold" style="color:${r.status.color}">${r.persen.toFixed(1).replace('.', ',')}%</td>
                     <td class="px-4 py-3 text-right text-slate-500">${data.target.toFixed(1).replace('.', ',')}%</td>
                     <td class="px-4 py-3 text-right font-semibold ${r.gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.gap >= 0 ? '+' : ''}${r.gap.toFixed(1).replace('.', ',')}%</td>
-                    <td class="px-4 py-3 text-center">
-                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${r.status.badge}">${r.status.label}</span>
-                    </td>
+                    <td class="px-4 py-3 text-center"><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${r.status.badge}">${r.status.label}</span></td>
                 </tr>
             `).join('');
 
@@ -1656,9 +1591,6 @@
 
         // ==================== INIT ====================
         window.addEventListener('DOMContentLoaded', () => {
-            loadData();
-
-            // Isi dropdown filter indikator & input indikator
             const filterInd = document.getElementById('filter-indikator');
             const inpInd = document.getElementById('inp-indikator');
             SPM_INDICATORS.forEach(ind => {
@@ -1666,8 +1598,7 @@
                 inpInd.innerHTML += `<option value="${ind.id}">${ind.kode}. ${ind.nama}</option>`;
             });
 
-            // Isi dropdown bulan (default bulan berjalan)
-            const curMonth = new Date().getMonth(); // 0-11
+            const curMonth = new Date().getMonth();
             const filterBulan = document.getElementById('filter-bulan');
             const inpBulan = document.getElementById('inp-bulan');
             BULAN.forEach((b, idx) => {
@@ -1676,10 +1607,26 @@
                 inpBulan.innerHTML += `<option value="${idx}" ${idx === curMonth ? 'selected' : ''}>${b}</option>`;
             });
 
-            renderAll();
-            renderInputPreview();
+            lucide.createIcons();
+
+            // Pantau status login Firebase Auth
+            auth.onAuthStateChanged((user) => {
+                const authScreen = document.getElementById('auth-screen');
+                const appShell = document.getElementById('app-shell');
+                if (user) {
+                    authScreen.classList.add('hidden');
+                    appShell.classList.remove('hidden');
+                    appShell.classList.add('flex');
+                    document.getElementById('header-user-email').textContent = user.email || 'Keluar';
+                    loadData();
+                } else {
+                    authScreen.classList.remove('hidden');
+                    appShell.classList.add('hidden');
+                    appShell.classList.remove('flex');
+                }
+                lucide.createIcons();
+            });
         });
     </script>
 </body>
 </html>
-```
