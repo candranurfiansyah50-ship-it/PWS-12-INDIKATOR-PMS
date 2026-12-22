@@ -443,7 +443,7 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
                 <div>
                     <h2 class="text-base sm:text-lg font-bold text-slate-800">Rekapitulasi & Ekspor Laporan</h2>
-                    <p class="text-xs text-slate-500">Unduh ke Excel (CSV), cetak dengan kop resmi, atau reset ke data awal</p>
+                    <p class="text-xs text-slate-500">Unduh ke Excel (CSV) atau cetak dengan kop resmi</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button onclick="exportCSV()" class="flex-1 sm:flex-none justify-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
@@ -451,9 +451,6 @@
                     </button>
                     <button onclick="window.print()" class="flex-1 sm:flex-none justify-center bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5">
                         <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
-                    </button>
-                    <button onclick="openModal('modal-reset')" class="justify-center bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
                     </button>
                 </div>
             </div>
@@ -571,23 +568,6 @@
                     <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl text-sm shadow-sm">Simpan Desa</button>
                 </div>
             </form>
-        </div>
-    </div>
-
-    <!-- MODAL: RESET KONFIRMASI -->
-    <div id="modal-reset" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 text-center space-y-4">
-            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-                <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
-            </div>
-            <div>
-                <h3 class="font-bold text-slate-800 text-base">Kosongkan Semua Data?</h3>
-                <p class="text-xs text-slate-500 mt-1">Semua data desa, sasaran, capaian, dan catatan input akan dikosongkan.</p>
-            </div>
-            <div class="flex gap-2 pt-2">
-                <button onclick="closeModal('modal-reset')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">Batal</button>
-                <button onclick="resetDataContoh()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm">Ya, Reset</button>
-            </div>
         </div>
     </div>
 
@@ -1577,14 +1557,6 @@
             showToast('File CSV berhasil diunduh');
         }
 
-        function resetDataContoh() {
-            state = createDefaultData();
-            saveData();
-            closeModal('modal-reset');
-            renderAll();
-            showToast('Semua data berhasil dikosongkan');
-        }
-
         function escapeHtml(s) {
             return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
@@ -1630,3 +1602,4 @@
     </script>
 </body>
 </html>
+```[cite: 6]
